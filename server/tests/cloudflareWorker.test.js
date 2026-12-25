@@ -29,9 +29,7 @@ async function freePort() {
 async function startWorker(stateDir) {
   const port = await freePort();
   const vars = {
-    SUPER_ADMIN_NAME: 'Worker_Admin',
     SUPER_ADMIN_EMAIL: 'admin@hospital.test',
-    SUPER_ADMIN_USERNAME: 'worker_admin',
     SUPER_ADMIN_PASSWORD: PASSWORD,
   };
   const child = spawn(
@@ -133,14 +131,14 @@ test('the site runs on Cloudflare Workers and keeps its data', { timeout: 110_00
   await t.test('admin can log in, manage staff, search and upload', async () => {
     const admin = createClient(worker.base);
     const wrong = await admin('POST', '/api/admin/auth/login', {
-      identifier: 'worker_admin',
+      identifier: 'admin@hospital.test',
       password: 'wrong',
     });
     assert.equal(wrong.status, 401);
     const login = await admin(
       'POST',
       '/api/admin/auth/login',
-      { identifier: 'worker_admin', password: PASSWORD },
+      { identifier: 'admin@hospital.test', password: PASSWORD },
       { 'X-Forwarded-For': '6.6.6.6' }
     );
     assert.equal(login.status, 200, JSON.stringify(login.data));
@@ -193,7 +191,7 @@ test('the site runs on Cloudflare Workers and keeps its data', { timeout: 110_00
   });
 
   await t.test('blocks other sites and repeated reference guessing', async () => {
-    const login = { identifier: 'worker_admin', password: PASSWORD };
+    const login = { identifier: 'admin@hospital.test', password: PASSWORD };
     const headers = { Origin: 'https://attacker.run.app' };
     const foreign = await fetch(`${worker.base}/api/admin/auth/login`, {
       method: 'POST',

@@ -336,9 +336,7 @@ export default function AdminLoginPage() {
                 )}
               </p>
               <pre className="admin-code-block">
-                {`SUPER_ADMIN_NAME="Hospital Director" \\
-SUPER_ADMIN_EMAIL="director@royalhospital.com" \\
-SUPER_ADMIN_USERNAME="superadmin" \\
+                {`SUPER_ADMIN_EMAIL="director@royalhospital.com" \\
 SUPER_ADMIN_PASSWORD="<strong-password>" \\
 npm run admin:provision`}
               </pre>

@@ -5,11 +5,10 @@ import { logAdminActivity } from '../services/auditLogService.js';
 /**
  * One-Time Initial Super Admin Provisioning CLI
  * Usage:
- *   SUPER_ADMIN_NAME="Hospital Director" \
  *   SUPER_ADMIN_EMAIL="director@royalhospital.com" \
- *   SUPER_ADMIN_USERNAME="superadmin" \
  *   SUPER_ADMIN_PASSWORD="<strong-password>" \
  *   npm run admin:provision
+ * SUPER_ADMIN_NAME and SUPER_ADMIN_USERNAME are optional.
  */
 export function provisionInitialSuperAdmin({
   db = getDb(),
@@ -20,9 +19,9 @@ export function provisionInitialSuperAdmin({
   source = 'cli',
   req = null,
 }) {
-  const cleanName = String(fullName || '').trim();
+  const cleanName = String(fullName || 'Super Admin').trim();
   const cleanEmail = String(email || '').trim().toLowerCase();
-  const cleanUsername = String(username || '').trim().toLowerCase();
+  const cleanUsername = String(username || 'superadmin').trim().toLowerCase();
 
   if (cleanName.length < 2) {
     throw new Error('Super Admin full name must be at least 2 characters.');
@@ -136,9 +135,9 @@ if (isDirectExecution) {
     const username = process.env.SUPER_ADMIN_USERNAME;
     const password = process.env.SUPER_ADMIN_PASSWORD;
 
-    if (!email || !password || !username || !fullName) {
+    if (!email || !password) {
       console.error(
-        'Missing required environment variables: SUPER_ADMIN_NAME, SUPER_ADMIN_EMAIL, SUPER_ADMIN_USERNAME, SUPER_ADMIN_PASSWORD'
+        'Missing required environment variables: SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD'
       );
       process.exit(1);
     }

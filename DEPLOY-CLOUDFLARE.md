@@ -40,20 +40,15 @@ Cloudflare dashboard. It has a free allowance, but Cloudflare may ask for a paym
 4. Create the first admin account. Each command asks for a value. Set the password last:
 
    ```bash
-   npx wrangler secret put SUPER_ADMIN_NAME
-   ```
-
-   ```bash
    npx wrangler secret put SUPER_ADMIN_EMAIL
-   ```
-
-   ```bash
-   npx wrangler secret put SUPER_ADMIN_USERNAME
    ```
 
    ```bash
    npx wrangler secret put SUPER_ADMIN_PASSWORD
    ```
+
+   Sign in with this email. `SUPER_ADMIN_NAME` and `SUPER_ADMIN_USERNAME` are optional: without
+   them the account is called "Super Admin" with the username `superadmin`.
 
    The password needs at least 10 characters, with upper and lower case letters, a number
    and a symbol. The account is created on the next request. If login fails, run
@@ -77,7 +72,7 @@ Cloudflare dashboard. It has a free allowance, but Cloudflare may ask for a paym
    | Deploy command | `npx wrangler deploy` |
    | Build variable | `SKIP_DEPENDENCY_INSTALL` = `1` |
 
-3. After the first deployment, add the `SUPER_ADMIN_*` values from above as secrets in the
+3. After the first deployment, add `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` as secrets in the
    Worker's settings.
 
 Every push to the production branch then updates the website.
@@ -106,7 +101,7 @@ The app sends email only through an HTTP webhook. Set `SMTP_HOST`, `SMTP_PORT`, 
 ## Run and test locally
 
 `npm run cf:dev` runs the site on Cloudflare's local runtime. To create a local admin account,
-put the four `SUPER_ADMIN_...` values in a `.dev.vars` file (ignored by Git).
+put `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` in a `.dev.vars` file (ignored by Git).
 
 `npm test` tests the Node.js version. `npm run build` followed by `npm run test:worker` tests
 the Cloudflare version.

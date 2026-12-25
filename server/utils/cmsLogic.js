@@ -509,4 +509,16 @@ export function mergeSiteContent(base, patch) {
   return result;
 }
 
-
+/**
+ * Why a patient cannot book this doctor online on this date, or an empty string.
+ * Staff can still add such an appointment in the admin portal.
+ */
+export function getLeaveMessage(doctor, date) {
+  if (doctor?.status === 'On Leave') {
+    return 'This doctor is on leave. Please choose another doctor or call the hospital.';
+  }
+  if (Array.isArray(doctor?.closedDates) && doctor.closedDates.includes(date)) {
+    return 'This doctor is not available on this date. Please choose another date.';
+  }
+  return '';
+}

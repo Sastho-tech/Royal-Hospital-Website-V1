@@ -56,3 +56,13 @@ export function getDoctorInitials(name) {
   if (source.length === 1) return source[0].slice(0, 2).toUpperCase();
   return `${source[0][0]}${source[source.length - 1][0]}`.toUpperCase();
 }
+
+export function isOnLeave(doctor) {
+  return doctor?.status === 'On Leave';
+}
+
+/** Leave dates that are not over yet, in order. */
+export function upcomingLeaveDates(doctor, today) {
+  if (!Array.isArray(doctor?.closedDates)) return [];
+  return doctor.closedDates.filter((date) => date >= today).sort();
+}

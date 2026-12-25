@@ -502,6 +502,7 @@ export default function AdminDoctorsPanel({ doctors = [], onRefresh, onNotify })
 
             <div className="admin-field">
               <span>Unavailable / Leave Dates</span>
+              <span className="admin-hint">Patients cannot book these dates online.</span>
               <div className="admin-inline-add">
                 <input
                   type="date"
@@ -566,6 +567,7 @@ export default function AdminDoctorsPanel({ doctors = [], onRefresh, onNotify })
                   </option>
                 ))}
               </select>
+              <span className="admin-hint">“On Leave” stops online booking until you change it back.</span>
             </label>
           </div>
 

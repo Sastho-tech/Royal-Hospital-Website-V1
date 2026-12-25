@@ -67,6 +67,39 @@ test('bookings need a listed doctor and a date that is not over', async () => {
   assert.equal((await send('POST', '/appointments', { ...booking, preferredDate: '2099-02-31' })).status, 400);
 });
 
+test('doctors on leave cannot be booked, and no patient account is created', async () => {
+  const { body } = await send('POST', '/appointments', booking);
+  const url = `/appointments/${body.reference}`;
+  const setDoctor = async (changes) => {
+    const db = await readDb();
+    Object.assign(db.doctors.find((d) => d.slug === booking.doctorSlug), changes);
+    await writeDb(db);
+  };
+  const withAccount = {
+    ...booking,
+    patientPhone: '01711112222',
+    patientAddress: 'Taherpur',
+    patientAge: '30',
+    createPatientAccount: true,
+    patientPassword: 'secret-123',
+    patientConfirmPassword: 'secret-123',
+  };
+
+  await setDoctor({ closedDates: ['2099-01-05'] });
+  assert.equal((await send('POST', '/appointments', { ...booking, preferredDate: '2099-01-05' })).status, 409);
+  assert.equal((await send('PATCH', url, { action: 'change', preferredDate: '2099-01-05' })).status, 409);
+  assert.equal((await send('PATCH', url, { action: 'change', preferredDate: '2099-01-06' })).status, 200);
+
+  await setDoctor({ closedDates: [], status: 'On Leave' });
+  assert.equal((await send('POST', '/appointments', withAccount)).status, 409);
+  const accounts = getDb().prepare('SELECT COUNT(*) AS n FROM patients WHERE phone LIKE ?').get('%1711112222');
+  assert.equal(accounts.n, 0);
+  assert.equal((await send('PATCH', url, { action: 'cancel' })).status, 200);
+
+  await setDoctor({ status: 'Active' });
+  assert.equal((await send('POST', '/appointments', booking)).status, 201);
+});
+
 test('a closed appointment cannot be reopened by the patient', async () => {
   const { body } = await send('POST', '/appointments', booking);
   const url = `/appointments/${body.reference}`;

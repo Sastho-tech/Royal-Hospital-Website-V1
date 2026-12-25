@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
+import LeaveNotice from '../components/LeaveNotice.jsx';
+import { isOnLeave, upcomingLeaveDates } from '../utils/doctorSchedule.js';
 import { hospitalToday } from '../utils/hospitalDate.js';
-import { localizeSpecialtyName } from '../utils/i18n.js';
+import { localizeDoctorStatus, localizeSpecialtyName } from '../utils/i18n.js';
 
 const STEPS = [
   { en: '1. Choose care', bn: '১. ডাক্তার বা ডিপার্টমেন্ট' },
@@ -91,6 +93,22 @@ export default function BookAppointmentPage() {
     }
     if (!preferredDate || preferredDate < hospitalToday()) {
       setError(L('Please choose today or a future date.', 'আজকের অথবা পরের কোনো তারিখ নির্বাচন করুন।'));
+      return;
+    }
+    if (careMode === 'doctor' && isOnLeave(selectedDoctor)) {
+      setError(L('This doctor is on leave. Please choose another doctor.', 'এই ডাক্তার ছুটিতে আছেন। অন্য ডাক্তার নির্বাচন করুন।'));
+      return;
+    }
+    if (
+      careMode === 'doctor' &&
+      upcomingLeaveDates(selectedDoctor, hospitalToday()).includes(preferredDate)
+    ) {
+      setError(
+        L(
+          'This doctor is not available on this date. Please choose another date.',
+          'এই তারিখে ডাক্তার বসবেন না। অন্য তারিখ নির্বাচন করুন।'
+        )
+      );
       return;
     }
     setError('');
@@ -265,8 +283,9 @@ export default function BookAppointmentPage() {
                   >
                     <option value="">{L('Select a doctor', 'ডাক্তার নির্বাচন করুন')}</option>
                     {doctors.map((doc) => (
-                      <option key={doc.slug} value={doc.slug}>
+                      <option key={doc.slug} value={doc.slug} disabled={isOnLeave(doc)}>
                         {doc.name}
+                        {isOnLeave(doc) ? ` (${localizeDoctorStatus('On Leave', lang)})` : ''}
                       </option>
                     ))}
                   </select>
@@ -275,6 +294,7 @@ export default function BookAppointmentPage() {
                       {L('Selected', 'নির্বাচিত')} · {localizeSpecialtyName(selectedDoctor.specialty, lang)}
                     </span>
                   )}
+                  <LeaveNotice doctor={selectedDoctor} />
                 </div>
               ) : (
                 <div className="finder-field">

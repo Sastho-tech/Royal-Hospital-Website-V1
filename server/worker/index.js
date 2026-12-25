@@ -22,7 +22,7 @@ function provisionFromSecrets(db, env) {
     SUPER_ADMIN_USERNAME: username,
     SUPER_ADMIN_PASSWORD: password,
   } = env;
-  if (!fullName || !email || !username || !password) return;
+  if (!email || !password) return; // The name and username are optional
   if (getAdminPortalAuthStatus(db).hasSuperAdmin) return;
   try {
     provisionInitialSuperAdmin({ db, fullName, email, username, password, source: 'worker-secrets' });

@@ -8,6 +8,7 @@ import {
   resolvePatientFromRequest,
 } from './patientAuth.js';
 import { createSlidingWindowRateLimiter, getClientIp } from '../utils/rateLimiter.js';
+import { getLeaveMessage } from '../utils/cmsLogic.js';
 import { asyncRoute, cleanText, hospitalToday, isCalendarDate } from '../utils/requestHelpers.js';
 import { buildCookieOptions, serializeCookie } from '../utils/securityCrypto.js';
 
@@ -71,6 +72,8 @@ router.post('/', async (req, res) => {
     if (doctorSlug && !doctor) {
       return res.status(400).json({ error: 'This doctor is no longer listed. Please choose another doctor.' });
     }
+    const leaveMessage = getLeaveMessage(doctor, preferredDate);
+    if (leaveMessage) return res.status(409).json({ error: leaveMessage });
     if (!bookingLimiter.consume(getClientIp(req)).allowed) {
       return res.status(429).json({
         error: 'Too many booking requests. Please try again later or call the hospital.',
@@ -200,6 +203,11 @@ router.patch('/:reference', limitReferenceGuessing, asyncRoute(async (req, res) 
     (!isCalendarDate(preferredDate) || preferredDate < hospitalToday())
   ) {
     return res.status(400).json({ error: 'Please choose today or a future date.' });
+  }
+  if (action === 'change' && preferredDate && preferredDate !== current.preferredDate) {
+    const doctor = db.doctors.find((d) => d.slug === current.doctorSlug);
+    const leaveMessage = getLeaveMessage(doctor, preferredDate);
+    if (leaveMessage) return res.status(409).json({ error: leaveMessage });
   }
 
   if (action === 'cancel') {

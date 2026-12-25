@@ -5,8 +5,7 @@ import {
   WEEK_DAYS,
   DAY_FULL_NAMES,
   normalizeChamberDays,
-  getDoctorInitials,
-} from '../utils/doctorSchedule.js';
+  getDoctorInitials, isOnLeave } from '../utils/doctorSchedule.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { useSiteContent, pickSiteText } from '../context/SiteContentContext.jsx';
 import {
@@ -14,6 +13,7 @@ import {
   localizeDay,
   localizeSpecialtyName,
 } from '../utils/i18n.js';
+import LeaveNotice from '../components/LeaveNotice.jsx';
 import Img from '../components/Img.jsx';
 
 export default function DoctorProfilePage() {
@@ -151,14 +151,18 @@ export default function DoctorProfilePage() {
               </p>
             </div>
 
+            <LeaveNotice doctor={doctor} />
+
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>
-              <Link
-                to={`/appointments?doctor=${encodeURIComponent(doctor.slug)}`}
-                className="btn btn-primary"
-              >
-                <span>{L('Book an Appointment', 'অ্যাপয়েন্টমেন্ট নিন')}</span>
-                <span className="btn-arrow" aria-hidden="true">↗</span>
-              </Link>
+              {!isOnLeave(doctor) && (
+                <Link
+                  to={`/appointments?doctor=${encodeURIComponent(doctor.slug)}`}
+                  className="btn btn-primary"
+                >
+                  <span>{L('Book an Appointment', 'অ্যাপয়েন্টমেন্ট নিন')}</span>
+                  <span className="btn-arrow" aria-hidden="true">↗</span>
+                </Link>
+              )}
               <a href={telHref} className="btn btn-outline tabular-nums">
                 <span>{L(`Call ${phone}`, `কল করুন ${phone}`)}</span>
               </a>

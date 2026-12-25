@@ -1,17 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { createDatabase, setDbForTesting } from '../db/database.js';
 import { createApp } from '../index.js';
 import { createAdminAuthRouter } from '../routes/adminAuth.js';
 import { provisionInitialSuperAdmin } from '../scripts/provisionSuperAdmin.js';
 import { createSlidingWindowRateLimiter } from '../utils/rateLimiter.js';
 import { generateTotpCode } from '../utils/securityCrypto.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DB_JSON_PATH = path.join(__dirname, '..', 'data', 'db.json');
 
 /**
  * Lightweight stateful cookie-jar HTTP client for integration tests.
@@ -110,8 +107,9 @@ function createHttpClient(baseUrl) {
 }
 
 test('Hospital Admin Authentication, RBAC, Security Controls & Patient Domain Isolation', async (t) => {
-  // Preserve db.json across any write assertions so the workspace data remains spotless
-  const originalDbJson = fs.existsSync(DB_JSON_PATH) ? fs.readFileSync(DB_JSON_PATH, 'utf8') : null;
+  // Keep bookings and site content in a temporary file, away from real local data
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'royal-test-'));
+  process.env.SITE_DATA_PATH = path.join(dataDir, 'db.json');
 
   // Fresh isolated in-memory SQLite database with full migrations + RBAC seed
   const testDb = createDatabase(':memory:');
@@ -138,9 +136,8 @@ test('Hospital Admin Authentication, RBAC, Security Controls & Patient Domain Is
     await new Promise((resolve) => server.close(resolve));
     testDb.close();
     setDbForTesting(null);
-    if (originalDbJson !== null) {
-      fs.writeFileSync(DB_JSON_PATH, originalDbJson, 'utf8');
-    }
+    delete process.env.SITE_DATA_PATH;
+    fs.rmSync(dataDir, { recursive: true, force: true });
   });
 
   const superAdminPass = 'RoyalSuper#2026!';
@@ -719,6 +716,34 @@ test('Hospital Admin Authentication, RBAC, Security Controls & Patient Domain Is
     );
     assert.equal(anonLookup.status, 200);
     assert.notEqual(anonLookup.data.patientPhone, '+8801819223344', 'Unauthenticated lookup should mask phone');
+
+    const own = await freshPatient.request('GET', '/api/patient/auth/appointments');
+    assert.deepEqual(own.data.appointments.map((a) => a.reference), [bookingRes.data.reference]);
+
+    // Registering with someone else's phone number must not reveal their guest bookings
+    const victimPhone = '+8801819556677';
+    const guestBooking = await createHttpClient(baseUrl).request('POST', '/api/appointments', {
+      body: { patientName: 'Guest Patient', patientPhone: victimPhone, preferredDate: '2026-12-21' },
+    });
+    assert.equal(guestBooking.status, 201);
+    const attacker = createHttpClient(baseUrl);
+    const registration = await attacker.request('POST', '/api/patient/auth/register', {
+      body: {
+        fullName: 'Someone Else',
+        phone: victimPhone,
+        address: 'Elsewhere',
+        age: 30,
+        gender: 'Male',
+        password: 'Attacker#2026',
+        confirmPassword: 'Attacker#2026',
+      },
+    });
+    assert.equal(registration.status, 201, JSON.stringify(registration.data));
+    const visible = await attacker.request('GET', '/api/patient/auth/appointments');
+    assert.equal(visible.status, 200);
+    assert.deepEqual(visible.data.appointments, []);
+    const lookup = await attacker.request('GET', `/api/appointments/${guestBooking.data.reference}`);
+    assert.notEqual(lookup.data.patientPhone, victimPhone);
   });
 
   // 11. IP Rate Limiter enforcement (429)

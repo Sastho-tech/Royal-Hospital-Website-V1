@@ -141,8 +141,8 @@ router.get('/:reference', limitReferenceGuessing, async (req, res) => {
   }
 
   const patient = resolvePatientFromRequest(req);
-  const isOwner =
-    patient && (appointment.patientId === patient.id || appointment.patientPhone === patient.phone);
+  // Never match by phone: accounts do not verify that the number is theirs
+  const isOwner = Boolean(patient) && appointment.patientId === patient.id;
 
   return res.json({
     reference: appointment.reference,

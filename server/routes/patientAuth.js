@@ -262,9 +262,8 @@ router.get('/appointments', async (req, res) => {
     return res.status(401).json({ error: 'Please sign in to view your appointments.' });
   }
   const cms = await readDb();
-  const mine = cms.appointments
-    .filter((a) => a.patientId === patient.id || a.patientPhone === patient.phone)
-    .reverse();
+  // Never match by phone: accounts do not verify that the number is theirs
+  const mine = cms.appointments.filter((a) => a.patientId === patient.id).reverse();
   return res.json({ appointments: mine });
 });
 

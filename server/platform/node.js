@@ -11,7 +11,7 @@ import express from 'express';
 const SERVER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MIGRATIONS_DIR = path.join(SERVER_DIR, 'db', 'migrations');
 const DEFAULT_DB_PATH = process.env.ADMIN_DB_PATH || path.join(SERVER_DIR, 'db', 'hospital.sqlite');
-const STORE_PATH = path.join(SERVER_DIR, 'store', 'db.json');
+const storePath = () => process.env.SITE_DATA_PATH || path.join(SERVER_DIR, 'store', 'db.json');
 const UPLOAD_DIR = path.join(SERVER_DIR, 'uploads');
 const CLIENT_DIST = path.join(SERVER_DIR, '..', 'client', 'dist');
 
@@ -35,7 +35,7 @@ export function loadMigrations() {
 
 export async function readStoredData() {
   try {
-    return JSON.parse(await fs.promises.readFile(STORE_PATH, 'utf8'));
+    return JSON.parse(await fs.promises.readFile(storePath(), 'utf8'));
   } catch (err) {
     if (err.code === 'ENOENT') return null;
     throw err;
@@ -43,8 +43,8 @@ export async function readStoredData() {
 }
 
 export async function writeStoredData(data) {
-  await fs.promises.mkdir(path.dirname(STORE_PATH), { recursive: true });
-  await fs.promises.writeFile(STORE_PATH, JSON.stringify(data, null, 2), 'utf8');
+  await fs.promises.mkdir(path.dirname(storePath()), { recursive: true });
+  await fs.promises.writeFile(storePath(), JSON.stringify(data, null, 2), 'utf8');
 }
 
 export async function saveUpload(fileName, buffer) {

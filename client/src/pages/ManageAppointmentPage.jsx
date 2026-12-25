@@ -74,8 +74,8 @@ export default function ManageAppointmentPage() {
           </h1>
           <p style={{ margin: 0, fontSize: 16, color: 'var(--slate-muted)' }}>
             {L(
-              'Enter your appointment reference number (e.g. RYL-2026-1234) or call +880 1780-800071.',
-              'আপনার অ্যাপয়েন্টমেন্ট রেফারেন্স নম্বর লিখুন (যেমন: RYL-2026-1234) অথবা +880 1780-800071 নম্বরে কল করুন।'
+              'Enter your appointment reference number (e.g. RYL-2026-K7PM-3XQD) or call +880 1780-800071.',
+              'আপনার অ্যাপয়েন্টমেন্ট রেফারেন্স নম্বর লিখুন (যেমন: RYL-2026-K7PM-3XQD) অথবা +880 1780-800071 নম্বরে কল করুন।'
             )}
           </p>
         </div>
@@ -94,7 +94,7 @@ export default function ManageAppointmentPage() {
               id="ref-input"
               type="text"
               className="input-control"
-              placeholder="RYL-2026-XXXX"
+              placeholder="RYL-2026-XXXX-XXXX"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
             />

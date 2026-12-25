@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { readStoredData, writeStoredData } from '#platform';
 import {
   DIAGNOSTIC_SERVICES,
@@ -83,7 +84,15 @@ export async function writeDb(data) {
   await writeStoredData(data);
 }
 
+// No 0/O or 1/I/L, because patients read references aloud and type them in
+const REFERENCE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+/**
+ * Anyone holding an appointment reference can view and change that booking,
+ * so it must be impossible to guess: 8 random characters, e.g. RYL-2026-K7PM-3XQD.
+ */
 export function generateReference(prefix = 'RYL') {
-  const num = Math.floor(1000 + Math.random() * 9000);
-  return `${prefix}-2026-${num}`;
+  const pick = () => REFERENCE_ALPHABET[randomInt(REFERENCE_ALPHABET.length)];
+  const group = () => Array.from({ length: 4 }, pick).join('');
+  return `${prefix}-${new Date().getFullYear()}-${group()}-${group()}`;
 }

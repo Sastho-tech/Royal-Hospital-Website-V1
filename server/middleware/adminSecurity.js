@@ -32,11 +32,10 @@ export function isAllowedAdminOrigin(origin, req) {
       return true;
     }
 
+    // The Vite dev server runs on a different port from the API
     return (
-      parsed.hostname === 'localhost' ||
-      parsed.hostname === '127.0.0.1' ||
-      parsed.hostname.endsWith('.run.app') ||
-      parsed.hostname.endsWith('.aistudio.google.com')
+      process.env.NODE_ENV !== 'production' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
     );
   } catch {
     return false;

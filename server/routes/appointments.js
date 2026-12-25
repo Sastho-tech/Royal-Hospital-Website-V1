@@ -7,9 +7,25 @@ import {
   registerPatientAccount,
   resolvePatientFromRequest,
 } from './patientAuth.js';
+import { createSlidingWindowRateLimiter, getClientIp } from '../utils/rateLimiter.js';
 import { buildCookieOptions, serializeCookie } from '../utils/securityCrypto.js';
 
 const router = Router();
+
+// Counts only references that do not exist, so normal use is never limited
+const failedLookupLimiter = createSlidingWindowRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 20,
+});
+
+function limitReferenceGuessing(req, res, next) {
+  const limit = failedLookupLimiter.check(getClientIp(req));
+  if (limit.allowed) return next();
+  res.setHeader('Retry-After', String(limit.retryAfterSeconds));
+  return res.status(429).json({
+    error: 'Too many incorrect reference numbers. Please try again later or call the hospital.',
+  });
+}
 
 function maskPhone(phone = '') {
   const str = String(phone).trim();
@@ -114,12 +130,13 @@ router.post('/', async (req, res) => {
  * Controlled public lookup by reference number:
  * masks sensitive contact details unless caller is the authenticated patient owner.
  */
-router.get('/:reference', async (req, res) => {
+router.get('/:reference', limitReferenceGuessing, async (req, res) => {
   const db = await readDb();
   const ref = req.params.reference.trim().toUpperCase();
   const appointment = db.appointments.find((a) => a.reference === ref);
 
   if (!appointment) {
+    failedLookupLimiter.consume(getClientIp(req));
     return res.status(404).json({ error: 'Appointment request not found.' });
   }
 
@@ -144,12 +161,13 @@ router.get('/:reference', async (req, res) => {
   });
 });
 
-router.patch('/:reference', async (req, res) => {
+router.patch('/:reference', limitReferenceGuessing, async (req, res) => {
   const db = await readDb();
   const ref = req.params.reference.trim().toUpperCase();
   const index = db.appointments.findIndex((a) => a.reference === ref);
 
   if (index === -1) {
+    failedLookupLimiter.consume(getClientIp(req));
     return res.status(404).json({ error: 'Appointment request not found.' });
   }
 

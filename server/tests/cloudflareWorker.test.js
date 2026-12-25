@@ -192,6 +192,29 @@ test('the site runs on Cloudflare Workers and keeps its data', { timeout: 110_00
     }
   });
 
+  await t.test('blocks other sites and repeated reference guessing', async () => {
+    const login = { identifier: 'worker_admin', password: PASSWORD };
+    const headers = { Origin: 'https://attacker.run.app' };
+    const foreign = await fetch(`${worker.base}/api/admin/auth/login`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(login),
+    });
+    assert.equal(foreign.status, 403);
+    assert.equal(foreign.headers.get('access-control-allow-origin'), null);
+    await foreign.arrayBuffer();
+
+    const guesser = createClient(worker.base);
+    assert.equal((await guesser('GET', `/api/appointments/${reference}`)).status, 200);
+    for (let i = 0; i < 20; i += 1) {
+      const method = i % 2 ? 'PATCH' : 'GET';
+      const body = i % 2 ? { action: 'cancel' } : undefined;
+      assert.equal((await guesser(method, `/api/appointments/RYL-2026-${1000 + i}`, body)).status, 404);
+    }
+    assert.equal((await guesser('GET', '/api/appointments/RYL-2026-9999')).status, 429);
+    assert.equal((await guesser('PATCH', '/api/appointments/RYL-2026-9999', { action: 'cancel' })).status, 429);
+  });
+
   await t.test('data is still there after a restart', async () => {
     await worker.stop();
     worker = await startWorker(stateDir);

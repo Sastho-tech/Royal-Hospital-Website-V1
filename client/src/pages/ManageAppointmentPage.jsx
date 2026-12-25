@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
+import { hospitalToday } from '../utils/hospitalDate.js';
 import { localizeAppointmentStatus } from '../utils/i18n.js';
 
 export default function ManageAppointmentPage() {
@@ -14,6 +15,7 @@ export default function ManageAppointmentPage() {
   const [reason, setReason] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const lookup = async (refId) => {
     if (!refId.trim()) return;
@@ -36,6 +38,7 @@ export default function ManageAppointmentPage() {
   }, [searchParams]);
 
   const handleAction = async (action) => {
+    setSaving(true);
     setError('');
     setMessage('');
     try {
@@ -59,6 +62,8 @@ export default function ManageAppointmentPage() {
       );
     } catch (err) {
       setError(err.message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -149,6 +154,7 @@ export default function ManageAppointmentPage() {
                   id="new-date"
                   type="date"
                   className="input-control"
+                  min={hospitalToday()}
                   value={newDate}
                   onChange={(e) => setNewDate(e.target.value)}
                 />
@@ -180,10 +186,10 @@ export default function ManageAppointmentPage() {
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
-              <button type="button" className="btn btn-primary" onClick={() => handleAction('change')}>
+              <button type="button" className="btn btn-primary" disabled={saving} onClick={() => handleAction('change')}>
                 <span>{L('Request date/time change', 'তারিখ/সময় পরিবর্তনের অনুরোধ')}</span>
               </button>
-              <button type="button" className="btn btn-outline" onClick={() => handleAction('cancel')}>
+              <button type="button" className="btn btn-outline" disabled={saving} onClick={() => handleAction('cancel')}>
                 <span>{L('Request cancellation', 'বাতিলের অনুরোধ')}</span>
               </button>
             </div>

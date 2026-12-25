@@ -9,6 +9,7 @@ import RoyalLogo from '../components/RoyalLogo.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { pickSiteText, useSiteContent } from '../context/SiteContentContext.jsx';
 import { localizeBlogCategory, localizeSpecialtyName } from '../utils/i18n.js';
+import Img from '../components/Img.jsx';
 
 const SPECIALTIES = [
   { num: '01', name: 'Pediatrics', slug: 'pediatrics' },
@@ -182,11 +183,12 @@ export default function HomePage() {
 
           <div className="hero-visual-frame">
             <div className="hero-visual">
-              <img
+              <Img
+                priority
+                sizes="(max-width: 768px) 60vw, 600px"
                 src={home.hero.image || '/assets/hero-photo.png'}
                 alt={L('Royal Ultrasound & Hospital patient care', 'রয়্যাল আল্ট্রাসাউন্ড এন্ড হসপিটাল রোগী সেবা')}
                 className="hero-visual-img"
-                referrerPolicy="no-referrer"
               />
               <div className="hero-visual-scrim" />
               <div className="hero-visual-footer">
@@ -338,7 +340,7 @@ export default function HomePage() {
             position: 'relative',
             zIndex: 1,
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
             gap: 40,
             alignItems: 'center',
           }}
@@ -352,10 +354,10 @@ export default function HomePage() {
                 boxShadow: '0 24px 56px -18px rgba(0, 0, 0, 0.45)',
               }}
             >
-              <img
+              <Img
+                sizes="(max-width: 768px) 60vw, 600px"
                 src={home.diagnosticsBand.image || '/assets/diagnostics-photo.png'}
                 alt={L('Diagnostic care at Royal Ultrasound & Hospital', 'রয়্যাল আল্ট্রাসাউন্ড এন্ড হসপিটালের রোগ নির্ণয় সেবা')}
-                referrerPolicy="no-referrer"
                 style={{
                   width: '100%',
                   height: 440,
@@ -511,7 +513,7 @@ export default function HomePage() {
           className="container"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
             gap: 40,
             alignItems: 'center',
           }}
@@ -546,10 +548,10 @@ export default function HomePage() {
                 border: '1px solid var(--border-subtle)',
               }}
             >
-              <img
+              <Img
+                sizes="(max-width: 768px) 60vw, 600px"
                 src={home.storyBand.image || '/assets/story-photo.png'}
                 alt={L('Royal Ultrasound & Hospital community care since 2018', 'রয়্যাল আল্ট্রাসাউন্ড এন্ড হসপিটাল')}
-                referrerPolicy="no-referrer"
                 style={{
                   width: '100%',
                   height: 380,
@@ -654,10 +656,9 @@ export default function HomePage() {
               <Reveal key={article.slug} delay={idx * 80}>
                 <Link to={`/blog/${article.slug}`} className="journal-card" style={{ height: '100%' }}>
                   <div className="journal-img-wrap">
-                    <img
+                    <Img
                       src={article.image}
                       alt={article.title}
-                      referrerPolicy="no-referrer"
                     />
                   </div>
                   <div className="journal-card-body">

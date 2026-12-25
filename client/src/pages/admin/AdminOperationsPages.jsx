@@ -14,6 +14,7 @@ const APPOINTMENT_STATUSES = [
   'Confirmed',
   'Completed',
   'Change requested',
+  'Cancellation requested',
   'Cancelled',
 ];
 
@@ -85,7 +86,7 @@ export function AdminDoctorsRoutePage() {
    ========================================================= */
 
 function isPendingAppointment(status) {
-  return status === 'Pending confirmation' || status === 'Change requested';
+  return ['Pending confirmation', 'Change requested', 'Cancellation requested'].includes(status);
 }
 
 function getAppointmentStatusTone(status) {

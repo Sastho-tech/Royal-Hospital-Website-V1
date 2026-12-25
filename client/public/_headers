@@ -2,3 +2,11 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Built files have a fingerprint in their name, so browsers can keep them for good
+/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Photos keep their name when they are replaced: check for a new one after a day
+/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

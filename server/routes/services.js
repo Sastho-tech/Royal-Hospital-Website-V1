@@ -1,12 +1,12 @@
 import { Router } from 'express';
-import { readDb } from '../store/jsonStore.js';
+import { readCollections } from '../store/jsonStore.js';
 import { sortOrderedItems } from '../utils/cmsLogic.js';
 
 const router = Router();
 
 router.get('/', async (_req, res) => {
   try {
-    const db = await readDb();
+    const db = await readCollections('services', 'specialties');
     res.json({
       specialties: sortOrderedItems(db.specialties),
       services: sortOrderedItems(db.services),
@@ -18,7 +18,7 @@ router.get('/', async (_req, res) => {
 
 router.get('/:slug', async (req, res) => {
   try {
-    const db = await readDb();
+    const db = await readCollections('services', 'specialties');
     const item =
       db.specialties.find((s) => s.slug === req.params.slug) ||
       db.services.find((s) => s.slug === req.params.slug);

@@ -15,10 +15,12 @@ export default function ContactPage() {
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(null);
   const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSending(true);
     try {
       const res = await api.createInquiry({ name, phone, topic, message });
       setSubmitted(res);
@@ -27,6 +29,8 @@ export default function ContactPage() {
       setMessage('');
     } catch (err) {
       setError(err.message);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -67,7 +71,7 @@ export default function ContactPage() {
           className="container"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
             gap: 28,
           }}
         >
@@ -177,8 +181,8 @@ export default function ContactPage() {
                     />
                   </div>
                   {error && <p style={{ margin: 0, color: '#b42318', fontSize: 14.5 }}>{error}</p>}
-                  <button type="submit" className="btn btn-primary" style={{ width: 'fit-content' }}>
-                    <span>{L('Send inquiry', 'বার্তা পাঠান')}</span>
+                  <button type="submit" className="btn btn-primary" disabled={sending} style={{ width: 'fit-content' }}>
+                    <span>{sending ? L('Sending...', 'পাঠানো হচ্ছে...') : L('Send inquiry', 'বার্তা পাঠান')}</span>
                     <span className="btn-arrow" aria-hidden="true">↗</span>
                   </button>
                 </>

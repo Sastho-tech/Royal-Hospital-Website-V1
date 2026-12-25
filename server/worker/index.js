@@ -61,7 +61,8 @@ async function serveUpload(request, env, url) {
   if (!object) return new Response('Not found', { status: 404 });
 
   const headers = new Headers({
-    'Cache-Control': 'public, max-age=86400',
+    // Every upload gets a new random name, so a cached copy never goes stale
+    'Cache-Control': 'public, max-age=31536000, immutable',
     'X-Content-Type-Options': 'nosniff',
     ETag: object.httpEtag,
   });

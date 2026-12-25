@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { readDb } from '../store/jsonStore.js';
+import { readCollections } from '../store/jsonStore.js';
 import { sortOrderedItems } from '../utils/cmsLogic.js';
 
 const router = Router();
@@ -7,7 +7,7 @@ const router = Router();
 router.get('/', async (req, res) => {
   try {
     const { search = '', specialty = '', day = '', featured } = req.query;
-    const db = await readDb();
+    const db = await readCollections('doctors');
     let results = sortOrderedItems(db.doctors);
 
     if (featured === 'true') {
@@ -56,7 +56,7 @@ router.get('/', async (req, res) => {
 
 router.get('/:slug', async (req, res) => {
   try {
-    const db = await readDb();
+    const db = await readCollections('doctors');
     const doctor = db.doctors.find((doc) => doc.slug === req.params.slug);
     if (!doctor) {
       return res.status(404).json({ error: 'Doctor not found' });

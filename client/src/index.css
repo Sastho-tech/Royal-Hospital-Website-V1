@@ -1,3 +1,58 @@
+/* Fonts are served from this website: no extra connections to other servers. */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 1000;
+  src: url('./assets/fonts/dm-sans-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 1000;
+  src: url('./assets/fonts/dm-sans-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+02BD-02C5, U+02C7-02CC, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('./assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('./assets/fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+02BD-02C5, U+02C7-02CC, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Noto Sans Bengali';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./assets/fonts/noto-sans-bengali-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Noto Sans Bengali';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./assets/fonts/noto-sans-bengali-bengali-wght-normal.woff2') format('woff2');
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1;
+}
+
 @property --cta-angle {
   syntax: '<angle>';
   initial-value: 0deg;
@@ -47,9 +102,10 @@
   --shadow-float: 0 24px 56px -18px rgba(9, 29, 50, 0.18);
   --container-max: 1248px;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --font-sans-bn: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
-  --font-body: 'DM Sans', 'Noto Sans Bengali', 'Hind Siliguri', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-display: 'Plus Jakarta Sans', 'Noto Sans Bengali', 'Hind Siliguri', 'DM Sans', sans-serif;
+  /* The English site has only a few Bangla words: the device's own Bangla font saves a 104 KB download */
+  --font-sans-bn: 'Nirmala UI', 'Bangla Sangam MN', sans-serif;
+  --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'DM Sans', sans-serif;
 }
 
 *,
@@ -110,13 +166,14 @@ textarea {
 
 /* Mandatory Sans-Serif Bangla Typography across Public Website & Admin Portal */
 html[lang='bn'] {
-  --font-body: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
-  --font-display: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+  --font-sans-bn: 'Noto Sans Bengali', sans-serif;
+  --font-body: 'Noto Sans Bengali', sans-serif;
+  --font-display: 'Noto Sans Bengali', sans-serif;
 }
 
 html[lang='bn'],
 html[lang='bn'] body {
-  font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+  font-family: 'Noto Sans Bengali', sans-serif;
   line-height: 1.68;
   letter-spacing: 0;
   text-rendering: optimizeLegibility;
@@ -130,7 +187,7 @@ html[lang='bn'] .font-display,
 html[lang='bn'] .hero-headline,
 html[lang='bn'] .admin-auth-hero-title,
 html[lang='bn'] .admin-auth-form-title {
-  font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+  font-family: 'Noto Sans Bengali', sans-serif;
   letter-spacing: 0;
   line-height: 1.28;
 }
@@ -767,6 +824,18 @@ html[lang='bn'] .admin-kv-list dt {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
+}
+
+/* Keeps the footer off screen while a page loads, so that nothing jumps */
+.page-loading {
+  min-height: 100vh;
+}
+
+.card.doctor-profile-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
 }
 
 /* =========================================================
@@ -6163,6 +6232,21 @@ html[lang='bn'] .md-body p {
 }
 
 @media (max-width: 768px) {
+  .card.doctor-profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .page-hero .doctors-hero-stats {
+    max-width: 100%;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .doctors-hero-aside {
+    max-width: 100%;
+  }
+
   .utility-bar {
     height: auto;
     padding: 6px 14px;

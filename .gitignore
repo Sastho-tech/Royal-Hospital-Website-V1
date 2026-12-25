@@ -9,3 +9,4 @@ server/db/*.sqlite-wal
 server/db/*.sqlite-shm
 .wrangler
 .dev.vars*
+server/uploads

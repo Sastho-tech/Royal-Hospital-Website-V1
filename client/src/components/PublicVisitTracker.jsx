@@ -123,7 +123,7 @@ export default function PublicVisitTracker() {
       if (document.visibilityState === 'visible') {
         sendHeartbeat();
       }
-    }, 15000);
+    }, 60000); // Leaving the page also reports the time, so this only covers crashes
 
     window.addEventListener('royal:appointment-booked', handleBooked);
     document.addEventListener('visibilitychange', handleVisibility);

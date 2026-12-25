@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/database.js';
 import { readDb } from '../store/jsonStore.js';
+import { asyncRoute } from '../utils/requestHelpers.js';
 import { createSlidingWindowRateLimiter, getClientIp } from '../utils/rateLimiter.js';
 import {
   buildCookieOptions,
@@ -256,7 +257,7 @@ router.get('/me', (req, res) => {
   return res.json({ authenticated: true, patient });
 });
 
-router.get('/appointments', async (req, res) => {
+router.get('/appointments', asyncRoute(async (req, res) => {
   const patient = resolvePatientFromRequest(req);
   if (!patient) {
     return res.status(401).json({ error: 'Please sign in to view your appointments.' });
@@ -265,6 +266,6 @@ router.get('/appointments', async (req, res) => {
   // Never match by phone: accounts do not verify that the number is theirs
   const mine = cms.appointments.filter((a) => a.patientId === patient.id).reverse();
   return res.json({ appointments: mine });
-});
+}));
 
 export default router;

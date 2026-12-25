@@ -5,6 +5,7 @@ import { useAdminAuth } from '../../context/AdminAuthContext.jsx';
 import { useLanguage } from '../../context/LanguageContext.jsx';
 import { localizeAppointmentStatus, localizeRoleName } from '../../utils/i18n.js';
 import { ADMIN_BASE_PATH } from '../../utils/adminRedirect.js';
+import Img from '../../components/Img.jsx';
 
 function formatDuration(seconds, lang) {
   const safe = Math.max(0, Math.round(Number(seconds) || 0));
@@ -445,11 +446,11 @@ export default function AdminDashboardPage() {
                   {recentBlogPosts.map((post) => (
                     <div key={post.id} className="admin-content-preview-row">
                       {post.image && (
-                        <img
+                        <Img
+                          sizes="160px"
                           src={post.image}
                           alt={post.title}
                           className="admin-content-thumb"
-                          referrerPolicy="no-referrer"
                         />
                       )}
                       <div className="admin-content-copy">
@@ -486,11 +487,11 @@ export default function AdminDashboardPage() {
                   {recentGalleryItems.map((item) => (
                     <div key={item.id} className="admin-content-preview-row">
                       {item.image && (
-                        <img
+                        <Img
+                          sizes="160px"
                           src={item.image}
                           alt={item.title}
                           className="admin-content-thumb"
-                          referrerPolicy="no-referrer"
                         />
                       )}
                       <div className="admin-content-copy">

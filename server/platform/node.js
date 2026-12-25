@@ -33,9 +33,10 @@ export function loadMigrations() {
     .map((name) => ({ name, sql: fs.readFileSync(path.join(MIGRATIONS_DIR, name), 'utf8') }));
 }
 
-export async function readStoredData() {
+export async function readStoredData(only) {
   try {
-    return JSON.parse(await fs.promises.readFile(storePath(), 'utf8'));
+    const data = JSON.parse(await fs.promises.readFile(storePath(), 'utf8'));
+    return only ? Object.fromEntries(only.map((name) => [name, data[name]])) : data;
   } catch (err) {
     if (err.code === 'ENOENT') return null;
     throw err;
@@ -63,7 +64,8 @@ export function registerStaticRoutes(app) {
     express.static(UPLOAD_DIR, {
       setHeaders(res) {
         res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.setHeader('Cache-Control', 'public, max-age=86400');
+        // Every upload gets a new random name, so a cached copy never goes stale
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       },
     })
   );

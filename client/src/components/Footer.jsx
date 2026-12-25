@@ -21,7 +21,7 @@ export default function Footer() {
     <footer className="site-footer">
       <div className="footer-watermark" aria-hidden="true">
         <img
-          src="/assets/royal-logo.png"
+          src="/assets/optimized/royal-logo-400.webp"
           alt=""
           className="footer-watermark-img"
           referrerPolicy="no-referrer"

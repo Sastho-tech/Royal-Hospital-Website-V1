@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../api.js';
+import { prepareImageUpload } from '../../utils/imageUpload.js';
+import Img from '../Img.jsx';
 
 const GALLERY_CATEGORIES = [
   'Hospital & Facilities',
@@ -76,23 +78,19 @@ export default function AdminGalleryPanel({ items, doctors, onRefresh, onNotify 
     });
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const uploaded = await api.uploadAdminImage(reader.result);
-        setForm((prev) => ({ ...prev, image: uploaded.url }));
-        onNotify('Gallery image uploaded successfully.');
-      } catch (err) {
-        onNotify(err.message || 'Image upload failed.', 'error');
-      } finally {
-        setUploading(false);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const uploaded = await api.uploadAdminImage(await prepareImageUpload(file));
+      setForm((prev) => ({ ...prev, image: uploaded.url }));
+      onNotify('Gallery image uploaded successfully.');
+    } catch (err) {
+      onNotify(err.message || 'Image upload failed.', 'error');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const fillFromDoctor = (slug) => {
@@ -139,6 +137,7 @@ export default function AdminGalleryPanel({ items, doctors, onRefresh, onNotify 
   };
 
   const handleDelete = async (item) => {
+    if (!window.confirm(`Delete "${item.title}"? This cannot be undone.`)) return;
     try {
       await api.deleteAdminGalleryItem(item.id);
       if (editingId === item.id) startNew('photo');
@@ -194,11 +193,11 @@ export default function AdminGalleryPanel({ items, doctors, onRefresh, onNotify 
               key={item.id}
               className={`admin-media-row ${editingId === item.id ? 'active' : ''}`}
             >
-              <img
+              <Img
+                sizes="160px"
                 src={item.image}
                 alt={item.title}
                 className="admin-media-thumb"
-                referrerPolicy="no-referrer"
               />
               <div className="admin-media-info">
                 <strong>
@@ -360,11 +359,11 @@ export default function AdminGalleryPanel({ items, doctors, onRefresh, onNotify 
         {/* Image Upload & Preview */}
         <div className="admin-upload-box">
           {form.image && (
-            <img
+            <Img
+              sizes="160px"
               src={form.image}
               alt="Preview"
               className="admin-upload-preview"
-              referrerPolicy="no-referrer"
             />
           )}
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10 }}>

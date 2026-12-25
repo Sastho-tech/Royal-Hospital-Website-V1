@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useSiteContent, pickSiteText } from '../context/SiteContentContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
+import { useDebounced } from '../hooks/useDebounced.js';
+import Img from '../components/Img.jsx';
 
 const BLOG_CATEGORIES = [
   { key: 'All Updates', bn: 'সব আপডেট' },
@@ -29,6 +31,7 @@ export default function JournalPage() {
   const [error, setError] = useState('');
   const [category, setCategory] = useState('All Updates');
   const [search, setSearch] = useState('');
+  const searchQuery = useDebounced(search.trim());
 
   useEffect(() => {
     let active = true;
@@ -53,7 +56,7 @@ export default function JournalPage() {
     } else {
       const params = {};
       if (category !== 'All Updates') params.category = category;
-      if (search.trim()) params.search = search.trim();
+      if (searchQuery) params.search = searchQuery;
 
       api
         .getJournal(params)
@@ -71,12 +74,12 @@ export default function JournalPage() {
     return () => {
       active = false;
     };
-  }, [slug, category, search]);
+  }, [slug, category, searchQuery]);
 
   if (slug) {
     if (loading) {
       return (
-        <section className="section-pad">
+        <section className="section-pad page-loading">
           <div className="container" style={{ maxWidth: 840 }}>
             {L('Loading article...', 'পোস্ট লোড হচ্ছে...')}
           </div>
@@ -125,10 +128,11 @@ export default function JournalPage() {
 
           {article.image && (
             <div className="blog-detail-hero-img">
-              <img
+              <Img
+                priority
+                sizes="(max-width: 768px) 60vw, 840px"
                 src={article.image}
                 alt={article.title}
-                referrerPolicy="no-referrer"
               />
             </div>
           )}
@@ -179,7 +183,7 @@ export default function JournalPage() {
     );
   }
 
-  const showFeatured = category === 'All Updates' && !search.trim() && articles.length > 0;
+  const showFeatured = category === 'All Updates' && !searchQuery && articles.length > 0;
   const featuredPost = showFeatured ? articles[0] : null;
   const gridPosts = showFeatured ? articles.slice(1) : articles;
 
@@ -241,7 +245,7 @@ export default function JournalPage() {
           </div>
 
           {loading ? (
-            <div className="gallery-empty-box">{L('Loading hospital updates...', 'হাসপাতালের আপডেট লোড হচ্ছে...')}</div>
+            <div className="gallery-empty-box page-loading">{L('Loading hospital updates...', 'হাসপাতালের আপডেট লোড হচ্ছে...')}</div>
           ) : articles.length === 0 ? (
             <div className="gallery-empty-box">
               <p style={{ margin: 0, color: 'var(--slate-muted)' }}>
@@ -264,10 +268,10 @@ export default function JournalPage() {
               {featuredPost && (
                 <Link to={`/blog/${featuredPost.slug}`} className="blog-featured-card">
                   <div className="blog-featured-media">
-                    <img
+                    <Img
+                      sizes="(max-width: 768px) 60vw, 620px"
                       src={featuredPost.image}
                       alt={featuredPost.title}
-                      referrerPolicy="no-referrer"
                     />
                   </div>
                   <div className="blog-featured-body">
@@ -305,7 +309,7 @@ export default function JournalPage() {
                   {gridPosts.map((item) => (
                     <Link key={item.id || item.slug} to={`/blog/${item.slug}`} className="journal-card" style={{ height: '100%' }}>
                       <div className="journal-img-wrap">
-                        <img src={item.image} alt={item.title} referrerPolicy="no-referrer" />
+                        <Img src={item.image} alt={item.title} />
                       </div>
                       <div className="journal-card-body">
                         <div className="blog-meta-line">

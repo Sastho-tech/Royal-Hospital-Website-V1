@@ -46,23 +46,23 @@ export async function readDb() {
     parsed.adminAuth = null;
     mutated = true;
   }
-  if (!Array.isArray(parsed.doctors) || parsed.doctors.length === 0) {
+  if (!Array.isArray(parsed.doctors)) {
     parsed.doctors = DOCTORS.map((d) => ({ ...d }));
     mutated = true;
   }
-  if (!Array.isArray(parsed.gallery) || parsed.gallery.length === 0) {
+  if (!Array.isArray(parsed.gallery)) {
     parsed.gallery = INITIAL_GALLERY.map((g) => ({ ...g }));
     mutated = true;
   }
-  if (!Array.isArray(parsed.blogPosts) || parsed.blogPosts.length === 0) {
+  if (!Array.isArray(parsed.blogPosts)) {
     parsed.blogPosts = JOURNAL_ARTICLES.map((p) => ({ ...p }));
     mutated = true;
   }
-  if (!Array.isArray(parsed.services) || parsed.services.length === 0) {
+  if (!Array.isArray(parsed.services)) {
     parsed.services = DIAGNOSTIC_SERVICES.map((s) => ({ ...s, details: [...(s.details || [])] }));
     mutated = true;
   }
-  if (!Array.isArray(parsed.specialties) || parsed.specialties.length === 0) {
+  if (!Array.isArray(parsed.specialties)) {
     parsed.specialties = SPECIALTIES.map((s) => ({ ...s, highlights: [...(s.highlights || [])] }));
     mutated = true;
   }
@@ -78,6 +78,17 @@ export async function readDb() {
   }
 
   return parsed;
+}
+
+/**
+ * Reads only the named collections, for public pages.
+ * Website visits then never load the (ever growing) list of appointments.
+ */
+export async function readCollections(...names) {
+  const partial = await readStoredData(names);
+  if (partial && names.every((name) => partial[name])) return partial;
+  // First start, or a collection added by an update: let readDb fill it in
+  return readDb();
 }
 
 export async function writeDb(data) {

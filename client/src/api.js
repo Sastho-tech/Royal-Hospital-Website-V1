@@ -17,10 +17,25 @@ export function setSessionExpiredHandler(fn) {
   sessionExpiredHandler = typeof fn === 'function' ? fn : null;
 }
 
+// Public pages share answers for a minute, so going back or switching pages is instant
+const CACHE_MS = 60_000;
+const publicCache = new Map();
+
+function cachedGet(path) {
+  const hit = publicCache.get(path);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.promise;
+  const promise = request(path).catch((err) => {
+    publicCache.delete(path);
+    throw err;
+  });
+  publicCache.set(path, { promise, at: Date.now() });
+  return promise;
+}
+
 async function request(path, options = {}, { admin = false, credentials = false } = {}) {
   const method = (options.method || 'GET').toUpperCase();
   const headers = {
-    'Content-Type': 'application/json',
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
     ...(options.headers || {}),
   };
 
@@ -54,6 +69,8 @@ async function request(path, options = {}, { admin = false, credentials = false 
     err.data = data;
     throw err;
   }
+  // Staff may have changed what the public pages show
+  if (admin && method !== 'GET') publicCache.clear();
   return data;
 }
 
@@ -62,21 +79,21 @@ export const api = {
   getHospitalInfo: () => request('/hospital'),
   getDoctors: (params = {}) => {
     const query = new URLSearchParams(params).toString();
-    return request(`/doctors${query ? `?${query}` : ''}`);
+    return cachedGet(`/doctors${query ? `?${query}` : ''}`);
   },
-  getDoctor: (slug) => request(`/doctors/${slug}`),
-  getServices: () => request('/services'),
-  getService: (slug) => request(`/services/${slug}`),
+  getDoctor: (slug) => cachedGet(`/doctors/${encodeURIComponent(slug)}`),
+  getServices: () => cachedGet('/services'),
+  getService: (slug) => cachedGet(`/services/${encodeURIComponent(slug)}`),
   getGallery: (params = {}) => {
     const query = new URLSearchParams(params).toString();
-    return request(`/gallery${query ? `?${query}` : ''}`);
+    return cachedGet(`/gallery${query ? `?${query}` : ''}`);
   },
-  getSiteContent: () => request('/site-content'),
+  getSiteContent: () => cachedGet('/site-content'),
   getJournal: (params = {}) => {
     const query = new URLSearchParams(params).toString();
-    return request(`/blog${query ? `?${query}` : ''}`);
+    return cachedGet(`/blog${query ? `?${query}` : ''}`);
   },
-  getArticle: (slug) => request(`/blog/${slug}`),
+  getArticle: (slug) => cachedGet(`/blog/${encodeURIComponent(slug)}`),
   createAppointment: (payload) =>
     request('/appointments', { method: 'POST', body: JSON.stringify(payload) }, { credentials: true }),
   getAppointment: (reference) =>
@@ -195,6 +212,8 @@ export const api = {
       { method: 'PUT', body: JSON.stringify({ orderedIds }) },
       { admin: true }
     ),
+
+  getAdminInquiries: () => request('/admin/inquiries', {}, { admin: true }),
 
   getAdminAppointments: () => request('/admin/appointments', {}, { admin: true }),
   createAdminAppointment: (payload) =>

@@ -1,5 +1,6 @@
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { FALLBACK_SITE_CONTENT, pickSiteText, useSiteContent } from '../context/SiteContentContext.jsx';
+import Img from './Img.jsx';
 
 function renderLicenseIcon(id, variant) {
   if (id === 'baera' || variant === 'berry') {
@@ -70,12 +71,10 @@ export default function ManagingDirectorSection() {
       <aside className="md-profile-pane">
         <div className="md-portrait-wrap">
           <div className="md-portrait-frame">
-            <img
+            <Img
               src={portraitUrl}
               alt={`${mdName}, ${mdRole}`}
               className="md-portrait-img"
-              loading="lazy"
-              referrerPolicy="no-referrer"
             />
           </div>
           <span className="md-portrait-corner" aria-hidden="true" />

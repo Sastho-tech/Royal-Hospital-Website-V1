@@ -10,6 +10,7 @@ import {
   localizeSpecialtyName,
   localizeSpecialtyDesc,
 } from '../utils/i18n.js';
+import Img from '../components/Img.jsx';
 
 export default function ServicesPage() {
   const { content } = useSiteContent();
@@ -77,19 +78,19 @@ export default function ServicesPage() {
           </Reveal>
 
           {loading ? (
-            <p style={{ color: 'var(--slate-muted)' }}>{L('Loading services...', 'সেবাসমূহ লোড হচ্ছে...')}</p>
+            <p className="page-loading" style={{ color: 'var(--slate-muted)' }}>{L('Loading services...', 'সেবাসমূহ লোড হচ্ছে...')}</p>
           ) : (
             <div className="grid-3">
-              {data.services.map((service) => {
+              {data.services.map((service, index) => {
                 const title = localizeServiceName(service, lang);
                 const summary = localizeServiceSummary(service, lang);
                 return (
                   <Link key={service.slug} to={`/services/${service.slug}`} className="service-visual-card">
                     <div className="service-card-media">
-                      <img
+                      <Img
+                        priority={index === 0}
                         src={service.image || '/assets/diagnostics-photo.png'}
                         alt={service.imageAlt || title}
-                        referrerPolicy="no-referrer"
                       />
                     </div>
                     <div className="service-card-content">
@@ -147,10 +148,9 @@ export default function ServicesPage() {
               return (
                 <Link key={spec.slug} to={`/services/${spec.slug}`} className="service-visual-card specialty-visual-card">
                   <div className="service-card-media specialty-card-media">
-                    <img
+                    <Img
                       src={spec.image || '/assets/hero-photo.png'}
                       alt={spec.imageAlt || name}
-                      referrerPolicy="no-referrer"
                     />
                   </div>
                   <div className="service-card-content">

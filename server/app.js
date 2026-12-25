@@ -83,5 +83,20 @@ export function createApp({ adminAuthRouter = createAdminAuthRouter() } = {}) {
 
   registerStaticRoutes(app);
 
+  // Four parameters mark this as Express's error handler. Never expose stack traces.
+  app.use((err, _req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+    if (status === 500) console.error(err);
+    return res.status(status).json({
+      error:
+        status === 413
+          ? 'The request is too large.'
+          : status < 500
+            ? 'Invalid request.'
+            : 'Something went wrong. Please try again.',
+    });
+  });
+
   return app;
 }

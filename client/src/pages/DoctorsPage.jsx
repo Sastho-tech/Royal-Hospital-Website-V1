@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import DoctorCard from '../components/DoctorCard.jsx';
 import Reveal from '../components/Reveal.jsx';
+import { useDebounced } from '../hooks/useDebounced.js';
 import { WEEK_DAYS, DAY_FULL_NAMES } from '../utils/doctorSchedule.js';
 import { pickSiteText, useSiteContent } from '../context/SiteContentContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
@@ -39,38 +40,42 @@ export default function DoctorsPage() {
   const phoneAppointments = content?.contactPage?.phoneAppointments || '+880 1780-800071';
   const telHref = `tel:${String(phoneAppointments).replace(/[^+\d]/g, '')}`;
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialSpecialty = searchParams.get('specialty') || 'All doctors';
-  const initialDay = searchParams.get('day') || 'All';
-
-  const [selectedChip, setSelectedChip] = useState(initialSpecialty);
-  const [selectedDay, setSelectedDay] = useState(initialDay);
+  // The address holds the filters, so links and the Back button always match the list
+  const selectedChip = searchParams.get('specialty') || 'All doctors';
+  const selectedDay = searchParams.get('day') || 'All';
   const [search, setSearch] = useState('');
+  const searchQuery = useDebounced(search.trim());
   const [sortBy, setSortBy] = useState('directory');
-  const [doctors, setDoctors] = useState([]);
+  const [results, setResults] = useState([]);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
     const params = {};
-    if (search.trim()) params.search = search.trim();
+    if (searchQuery) params.search = searchQuery;
     if (selectedChip !== 'All doctors') params.specialty = selectedChip;
     if (selectedDay !== 'All') params.day = selectedDay;
 
     api
       .getDoctors(params)
       .then((data) => {
-        const list = [...data.doctors];
-        if (sortBy === 'name') {
-          list.sort((a, b) => a.name.localeCompare(b.name));
-        }
-        setDoctors(list);
+        if (!active) return;
+        setResults(data.doctors);
+        setFailed(false);
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [search, selectedChip, selectedDay, sortBy]);
+      .catch(() => active && setFailed(true))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [searchQuery, selectedChip, selectedDay]);
+
+  const doctors =
+    sortBy === 'name' ? [...results].sort((a, b) => a.name.localeCompare(b.name)) : results;
 
   const handleChipClick = (chipKey) => {
-    setSelectedChip(chipKey);
     const next = new URLSearchParams(searchParams);
     if (chipKey === 'All doctors') {
       next.delete('specialty');
@@ -81,7 +86,6 @@ export default function DoctorsPage() {
   };
 
   const handleDayClick = (day) => {
-    setSelectedDay(day);
     const next = new URLSearchParams(searchParams);
     if (day === 'All') {
       next.delete('day');
@@ -96,8 +100,6 @@ export default function DoctorsPage() {
 
   const handleResetFilters = () => {
     setSearch('');
-    setSelectedChip('All doctors');
-    setSelectedDay('All');
     setSortBy('directory');
     setSearchParams({}, { replace: true });
   };
@@ -308,7 +310,16 @@ export default function DoctorsPage() {
       {/* Doctor Grid */}
       <section className="doctors-grid-section">
         <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {doctors.length === 0 && !loading ? (
+          {failed && !loading ? (
+            <div className="card doctors-empty-card" role="alert">
+              {L(
+                `The doctor list could not be loaded. Please check your connection or call ${phoneAppointments}.`,
+                `ডাক্তারের তালিকা লোড করা যায়নি। ইন্টারনেট সংযোগ দেখুন অথবা ${phoneAppointments} নম্বরে কল করুন।`
+              )}
+            </div>
+          ) : doctors.length === 0 && loading ? (
+            <div className="page-loading" />
+          ) : doctors.length === 0 ? (
             <div className="card doctors-empty-card">
               <div>
                 <h2 style={{ margin: '0 0 6px', fontSize: 20, color: 'var(--navy-deep)' }}>

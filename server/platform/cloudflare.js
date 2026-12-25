@@ -91,7 +91,15 @@ export function writeDocument(name, text) {
   });
 }
 
-export async function readStoredData() {
+export async function readStoredData(only) {
+  if (only) {
+    return Object.fromEntries(
+      only.map((name) => {
+        const text = readDocument(`store:${name}`);
+        return [name, text === null ? undefined : JSON.parse(text)];
+      })
+    );
+  }
   const names = storage.sql
     .exec("SELECT name FROM app_documents WHERE part = 0 AND name LIKE 'store:%'")
     .toArray();

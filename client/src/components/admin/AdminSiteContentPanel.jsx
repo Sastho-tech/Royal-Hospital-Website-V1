@@ -113,6 +113,10 @@ export default function AdminSiteContentPanel({ siteContent, onRefresh, onNotify
   };
 
   const handleReset = async (pageKey) => {
+    const scope = pageKey ? 'this page' : 'EVERY page of the website';
+    if (!window.confirm(`Replace the texts and images of ${scope} with the original ones? Your changes will be lost.`)) {
+      return;
+    }
     setSaving(true);
     try {
       const res = await api.resetAdminSiteContent(pageKey);

@@ -1,6 +1,4 @@
-import { useEffect, useRef } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { FALLBACK_SITE_CONTENT, pickSiteText, useSiteContent } from '../context/SiteContentContext.jsx';
 
@@ -65,6 +63,8 @@ export default function HospitalLocationCard({ className = '' }) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markerRef = useRef(null);
+  const leafletRef = useRef(null);
+  const [mapReady, setMapReady] = useState(false);
 
   const fallbackLoc = FALLBACK_SITE_CONTENT.home.locationBand;
   const loc = content?.home?.locationBand || fallbackLoc;
@@ -97,50 +97,56 @@ export default function HospitalLocationCard({ className = '' }) {
 
   useEffect(() => {
     const container = mapContainerRef.current;
-    if (!container || mapInstanceRef.current) return;
+    if (!container) return undefined;
+    let removed = false;
 
-    const map = L.map(container, {
-      center: [lat, lng],
-      zoom: DEFAULT_ZOOM,
-      zoomControl: false,
-      scrollWheelZoom: false,
-      attributionControl: true,
-    });
+    const createMap = async () => {
+      const { default: L } = await import('../utils/hospitalMap.js');
+      if (removed || mapInstanceRef.current) return;
+      leafletRef.current = L;
+      const map = L.map(container, {
+        center: [lat, lng],
+        zoom: DEFAULT_ZOOM,
+        zoomControl: false,
+        scrollWheelZoom: false,
+        attributionControl: true,
+      });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: 'Map data © OpenStreetMap',
+      }).addTo(map);
+      mapInstanceRef.current = map;
+      setMapReady(true);
+    };
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: 'Map data © OpenStreetMap',
-    }).addTo(map);
-
-    const icon = L.divIcon({
-      className: 'royal-map-divicon',
-      html: buildHospitalMarkerHtml(hospitalTitle),
-      iconSize: [270, 108],
-      iconAnchor: [135, 102],
-    });
-
-    const marker = L.marker([lat, lng], { icon, interactive: true }).addTo(map);
-    markerRef.current = marker;
-    mapInstanceRef.current = map;
-
-    const timer = window.setTimeout(() => {
-      map.invalidateSize();
-    }, 150);
+    // The map is far down most pages: download it only when a visitor gets close
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        createMap().catch(() => {}); // The address and the Google Maps link still work
+      },
+      { rootMargin: '400px' }
+    );
+    observer.observe(container);
 
     return () => {
-      window.clearTimeout(timer);
-      map.remove();
+      removed = true;
+      observer.disconnect();
+      mapInstanceRef.current?.remove();
       mapInstanceRef.current = null;
       markerRef.current = null;
+      setMapReady(false);
     };
   }, []);
 
-  // Keep custom marker label & coordinates in sync with CMS edits and EN/বাংলা toggle
+  // Keep the marker's label and position in step with website edits and the language
   useEffect(() => {
-    if (!markerRef.current || !mapInstanceRef.current) return;
-    markerRef.current.setLatLng([lat, lng]);
-    mapInstanceRef.current.setView([lat, lng], DEFAULT_ZOOM, { animate: false });
-    markerRef.current.setIcon(
+    const L = leafletRef.current;
+    const map = mapInstanceRef.current;
+    if (!mapReady || !map) return;
+    if (!markerRef.current) markerRef.current = L.marker([lat, lng], { interactive: true });
+    markerRef.current.setLatLng([lat, lng]).setIcon(
       L.divIcon({
         className: 'royal-map-divicon',
         html: buildHospitalMarkerHtml(hospitalTitle),
@@ -148,7 +154,9 @@ export default function HospitalLocationCard({ className = '' }) {
         iconAnchor: [135, 102],
       })
     );
-  }, [hospitalTitle, lat, lng]);
+    markerRef.current.addTo(map);
+    map.setView([lat, lng], DEFAULT_ZOOM, { animate: false });
+  }, [mapReady, hospitalTitle, lat, lng]);
 
   const handleZoomIn = () => {
     mapInstanceRef.current?.zoomIn();

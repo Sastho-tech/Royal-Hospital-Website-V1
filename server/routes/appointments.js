@@ -8,6 +8,7 @@ import {
   resolvePatientFromRequest,
 } from './patientAuth.js';
 import { createSlidingWindowRateLimiter, getClientIp } from '../utils/rateLimiter.js';
+import { asyncRoute, cleanText, hospitalToday, isCalendarDate } from '../utils/requestHelpers.js';
 import { buildCookieOptions, serializeCookie } from '../utils/securityCrypto.js';
 
 const router = Router();
@@ -16,6 +17,12 @@ const router = Router();
 const failedLookupLimiter = createSlidingWindowRateLimiter({
   windowMs: 15 * 60 * 1000,
   maxRequests: 20,
+});
+
+// Generous, because many mobile users share one IP address
+const bookingLimiter = createSlidingWindowRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 30,
 });
 
 function limitReferenceGuessing(req, res, next) {
@@ -39,28 +46,34 @@ function maskPhone(phone = '') {
  */
 router.post('/', async (req, res) => {
   try {
-    const {
-      careMode = 'doctor',
-      doctorSlug,
-      doctorName,
-      specialty,
-      visitPreference = 'In-person hospital visit',
-      preferredDate,
-      preferredTime = 'Morning',
-      patientName,
-      patientPhone,
-      patientAddress = '',
-      patientAge = '',
-      patientGender = '',
-      patientPassword = '',
-      patientConfirmPassword = '',
-      createPatientAccount = false,
-      notes = '',
-    } = req.body || {};
+    const body = req.body || {};
+    const careMode = body.careMode === 'specialty' ? 'specialty' : 'doctor';
+    const patientName = cleanText(body.patientName, 120);
+    const patientPhone = cleanText(body.patientPhone, 40);
+    const patientAddress = cleanText(body.patientAddress, 300);
+    const patientAge = cleanText(body.patientAge, 10);
+    const patientGender = cleanText(body.patientGender, 40);
+    const preferredDate = cleanText(body.preferredDate, 10);
+    const { patientPassword = '', patientConfirmPassword = '', createPatientAccount = false } = body;
 
-    if (!patientName?.trim() || !patientPhone?.trim() || !preferredDate?.trim()) {
+    if (!patientName || !patientPhone || !preferredDate) {
       return res.status(400).json({
         error: 'Patient name, phone number, and preferred date are required.',
+      });
+    }
+    if (!isCalendarDate(preferredDate) || preferredDate < hospitalToday()) {
+      return res.status(400).json({ error: 'Please choose today or a future date.' });
+    }
+
+    const db = await readDb();
+    const doctorSlug = cleanText(body.doctorSlug, 200);
+    const doctor = doctorSlug ? db.doctors.find((d) => d.slug === doctorSlug) : null;
+    if (doctorSlug && !doctor) {
+      return res.status(400).json({ error: 'This doctor is no longer listed. Please choose another doctor.' });
+    }
+    if (!bookingLimiter.consume(getClientIp(req)).allowed) {
+      return res.status(429).json({
+        error: 'Too many booking requests. Please try again later or call the hospital.',
       });
     }
 
@@ -89,25 +102,24 @@ router.post('/', async (req, res) => {
       res.append('Set-Cookie', serializeCookie(PATIENT_SESSION_COOKIE, session.rawToken, opts));
     }
 
-    const db = await readDb();
     const reference = generateReference('RYL');
     const appointment = {
       reference,
       status: 'Pending confirmation',
       careMode,
-      doctorSlug: doctorSlug || null,
-      doctorName: doctorName || null,
-      specialty: specialty || null,
-      visitPreference,
+      doctorSlug: doctor?.slug || null,
+      doctorName: doctor?.name || null,
+      specialty: doctor?.specialty || cleanText(body.specialty, 120) || null,
+      visitPreference: cleanText(body.visitPreference, 80) || 'In-person hospital visit',
       preferredDate,
-      preferredTime,
+      preferredTime: cleanText(body.preferredTime, 40) || 'Morning',
       patientId,
-      patientName: patientName.trim(),
-      patientPhone: patientPhone.trim(),
-      patientAddress: String(patientAddress || '').trim(),
-      patientAge: patientAge || '',
-      patientGender: String(patientGender || '').trim(),
-      notes: String(notes || '').trim(),
+      patientName,
+      patientPhone,
+      patientAddress,
+      patientAge,
+      patientGender,
+      notes: cleanText(body.notes, 2000),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -130,7 +142,7 @@ router.post('/', async (req, res) => {
  * Controlled public lookup by reference number:
  * masks sensitive contact details unless caller is the authenticated patient owner.
  */
-router.get('/:reference', limitReferenceGuessing, async (req, res) => {
+router.get('/:reference', limitReferenceGuessing, asyncRoute(async (req, res) => {
   const db = await readDb();
   const ref = req.params.reference.trim().toUpperCase();
   const appointment = db.appointments.find((a) => a.reference === ref);
@@ -159,9 +171,9 @@ router.get('/:reference', limitReferenceGuessing, async (req, res) => {
     createdAt: appointment.createdAt,
     updatedAt: appointment.updatedAt,
   });
-});
+}));
 
-router.patch('/:reference', limitReferenceGuessing, async (req, res) => {
+router.patch('/:reference', limitReferenceGuessing, asyncRoute(async (req, res) => {
   const db = await readDb();
   const ref = req.params.reference.trim().toUpperCase();
   const index = db.appointments.findIndex((a) => a.reference === ref);
@@ -171,14 +183,30 @@ router.patch('/:reference', limitReferenceGuessing, async (req, res) => {
     return res.status(404).json({ error: 'Appointment request not found.' });
   }
 
-  const { action, preferredDate, preferredTime, reason } = req.body || {};
+  const { action } = req.body || {};
+  const preferredDate = cleanText(req.body?.preferredDate, 10);
+  const preferredTime = cleanText(req.body?.preferredTime, 40);
+  const reason = cleanText(req.body?.reason, 300);
   const current = db.appointments[index];
+
+  if (current.status === 'Completed' || current.status === 'Cancelled') {
+    return res.status(409).json({
+      error: 'This appointment is already closed. Please book a new one or call the hospital.',
+    });
+  }
+  if (
+    action === 'change' &&
+    preferredDate &&
+    (!isCalendarDate(preferredDate) || preferredDate < hospitalToday())
+  ) {
+    return res.status(400).json({ error: 'Please choose today or a future date.' });
+  }
 
   if (action === 'cancel') {
     db.appointments[index] = {
       ...current,
       status: 'Cancellation requested',
-      cancellationReason: String(reason || 'Patient requested cancellation').slice(0, 300),
+      cancellationReason: reason || 'Patient requested cancellation',
       updatedAt: new Date().toISOString(),
     };
   } else if (action === 'change') {
@@ -187,7 +215,7 @@ router.patch('/:reference', limitReferenceGuessing, async (req, res) => {
       status: 'Change requested',
       preferredDate: preferredDate || current.preferredDate,
       preferredTime: preferredTime || current.preferredTime,
-      changeReason: String(reason || '').slice(0, 300),
+      changeReason: reason,
       updatedAt: new Date().toISOString(),
     };
   } else {
@@ -206,6 +234,6 @@ router.patch('/:reference', limitReferenceGuessing, async (req, res) => {
     patientPhone: maskPhone(db.appointments[index].patientPhone),
     updatedAt: db.appointments[index].updatedAt,
   });
-});
+}));
 
 export default router;

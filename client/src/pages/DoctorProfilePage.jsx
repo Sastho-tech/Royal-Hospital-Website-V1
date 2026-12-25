@@ -14,6 +14,7 @@ import {
   localizeDay,
   localizeSpecialtyName,
 } from '../utils/i18n.js';
+import Img from '../components/Img.jsx';
 
 export default function DoctorProfilePage() {
   const { slug } = useParams();
@@ -23,10 +24,16 @@ export default function DoctorProfilePage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    let active = true;
+    setDoctor(null);
+    setError('');
     api
       .getDoctor(slug)
-      .then(setDoctor)
-      .catch((err) => setError(err.message));
+      .then((data) => active && setDoctor(data))
+      .catch((err) => active && setError(err.message));
+    return () => {
+      active = false;
+    };
   }, [slug]);
 
   if (error) {
@@ -44,7 +51,7 @@ export default function DoctorProfilePage() {
 
   if (!doctor) {
     return (
-      <section className="section-pad">
+      <section className="section-pad page-loading">
         <div className="container">{L('Loading doctor profile...', 'ডাক্তারের প্রোফাইল লোড হচ্ছে...')}</div>
       </section>
     );
@@ -82,19 +89,13 @@ export default function DoctorProfilePage() {
         </Link>
 
         <div
-          className="card"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(180px, 220px) minmax(0, 1fr)',
-            gap: 32,
-            padding: 28,
-            alignItems: 'start',
-          }}
+          className="card doctor-profile-grid"
+          style={{ padding: 28 }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="doctor-portrait" style={{ width: 188, height: 226 }}>
               {doctor.portrait ? (
-                <img src={doctor.portrait} alt={displayName} referrerPolicy="no-referrer" />
+                <Img priority src={doctor.portrait} alt={displayName} />
               ) : (
                 <div className="doctor-monogram" aria-hidden="true">
                   <span className="doctor-monogram-initials" style={{ fontSize: 32 }}>{initials}</span>

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+const LOGO = '/assets/optimized/royal-logo-400.webp';
+
 /**
  * Animated Royal Ultrasound & Hospital logo.
  * Splits the authentic brand mark into its 4 visual components—
@@ -27,14 +29,14 @@ export default function RoyalLogo({ height = 44, className = '', interactive = t
     >
       {/* Unified crisp base fades in right as pieces lock together to prevent subpixel seams */}
       <img
-        src="/assets/royal-logo.png"
+        src={LOGO}
         alt="Royal Ultrasound & Hospital"
         className="royal-logo-layer royal-logo-unified"
         draggable="false"
       />
       {/* Piece 1: "রয়্যাল" cyan wordmark glides from left */}
       <img
-        src="/assets/royal-logo.png"
+        src={LOGO}
         alt=""
         aria-hidden="true"
         className="royal-logo-layer royal-logo-wordmark"
@@ -42,7 +44,7 @@ export default function RoyalLogo({ height = 44, className = '', interactive = t
       />
       {/* Piece 2: Ultrasound transducer probe descends from above */}
       <img
-        src="/assets/royal-logo.png"
+        src={LOGO}
         alt=""
         aria-hidden="true"
         className="royal-logo-layer royal-logo-probe"
@@ -50,7 +52,7 @@ export default function RoyalLogo({ height = 44, className = '', interactive = t
       />
       {/* Piece 3: Acoustic ultrasound waves bloom from probe & pulse subtly */}
       <img
-        src="/assets/royal-logo.png"
+        src={LOGO}
         alt=""
         aria-hidden="true"
         className="royal-logo-layer royal-logo-waves"
@@ -58,7 +60,7 @@ export default function RoyalLogo({ height = 44, className = '', interactive = t
       />
       {/* Piece 4: "আল্ট্রাসাউন্ড এন্ড হসপিটাল" magenta subtitle rises from below */}
       <img
-        src="/assets/royal-logo.png"
+        src={LOGO}
         alt=""
         aria-hidden="true"
         className="royal-logo-layer royal-logo-subtitle"

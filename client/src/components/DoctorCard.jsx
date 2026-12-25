@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { normalizeChamberDays, getDoctorInitials } from '../utils/doctorSchedule.js';
 import { formatChamberSummaryLocalized, localizeSpecialtyName } from '../utils/i18n.js';
+import Img from './Img.jsx';
 
 export default function DoctorCard({ doctor }) {
   const { lang, L } = useLanguage();
@@ -27,7 +28,7 @@ export default function DoctorCard({ doctor }) {
           aria-label={L(`View profile of ${displayName}`, `${displayName}-এর বিস্তারিত দেখুন`)}
         >
           {doctor.portrait ? (
-            <img src={doctor.portrait} alt={displayName} referrerPolicy="no-referrer" />
+            <Img src={doctor.portrait} alt={displayName} />
           ) : (
             <div className="doctor-monogram" aria-hidden="true">
               <span className="doctor-monogram-initials">{initials}</span>

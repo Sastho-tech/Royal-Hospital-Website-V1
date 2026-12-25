@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { saveUpload } from '#platform';
 import { Router } from 'express';
 import { getDb } from '../db/database.js';
-import { generateReference, readDb, writeDb } from '../store/jsonStore.js';
+import { generateReference, readCollections, readDb, writeDb } from '../store/jsonStore.js';
 import {
   requireAdminAuth,
   requireAnyPermission,
@@ -27,6 +27,7 @@ import {
   sortOrderedItems,
   validateUploadedImageBase64,
 } from '../utils/cmsLogic.js';
+import { asyncRoute } from '../utils/requestHelpers.js';
 import { aggregateVisitAnalytics } from '../utils/analyticsLogic.js';
 
 const router = Router();
@@ -34,6 +35,9 @@ const router = Router();
 router.use(verifyAdminOrigin);
 router.use(requireAdminAuth);
 router.use(requireCsrfProtection);
+
+// Bookings waiting for the hospital to act
+const PENDING_STATUSES = ['Pending confirmation', 'Change requested', 'Cancellation requested'];
 
 function formatReadableDate(isoString) {
   const d = new Date(isoString);
@@ -71,6 +75,14 @@ function canUserEditDoctor(user, doctor) {
     return true;
   }
   return false;
+}
+
+/** Same rule as creating: services.manage covers both kinds, departments.manage only departments. */
+function canManageServiceKind(user, kind) {
+  return (
+    hasPermission(user.permissions, 'services.manage') ||
+    (kind === 'specialty' && hasPermission(user.permissions, 'departments.manage'))
+  );
 }
 
 function filterAppointmentsForUser(user, appointments) {
@@ -114,7 +126,7 @@ router.get('/overview', requirePermission('dashboard.view'), async (req, res) =>
       hasPermission(perms, 'appointments.view_department');
 
     const pendingAppointments = scopedAppointments.filter(
-      (a) => a.status === 'Pending confirmation' || a.status === 'Change requested'
+      (a) => PENDING_STATUSES.includes(a.status)
     ).length;
 
     const staffCount = hasPermission(perms, 'staff.view')
@@ -622,6 +634,7 @@ router.patch(
         'Confirmed',
         'Completed',
         'Change requested',
+        'Cancellation requested',
         'Cancelled',
       ];
 
@@ -660,6 +673,15 @@ router.patch(
     }
   }
 );
+
+/* ========================
+   Contact Form Messages
+   ======================== */
+
+router.get('/inquiries', requirePermission('appointments.view'), asyncRoute(async (_req, res) => {
+  const { inquiries } = await readCollections('inquiries');
+  res.json({ inquiries: [...inquiries].reverse() });
+}));
 
 /* ========================
    Gallery Manager CMS
@@ -1219,6 +1241,9 @@ router.put(
       if (!kind) {
         return res.status(400).json({ error: 'Kind must be service or specialty.' });
       }
+      if (!canManageServiceKind(req.adminUser, kind)) {
+        return res.status(403).json({ error: 'Access denied for this module.', code: 'FORBIDDEN' });
+      }
 
       const db = await readDb();
       const listKey = kind === 'specialty' ? 'specialties' : 'services';
@@ -1251,6 +1276,9 @@ router.delete(
             : null;
       if (!kind) {
         return res.status(400).json({ error: 'Kind must be service or specialty.' });
+      }
+      if (!canManageServiceKind(req.adminUser, kind)) {
+        return res.status(403).json({ error: 'Access denied for this module.', code: 'FORBIDDEN' });
       }
 
       const db = await readDb();

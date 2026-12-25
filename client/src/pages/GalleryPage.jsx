@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useSiteContent, pickSiteText } from '../context/SiteContentContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
+import Img from '../components/Img.jsx';
 
 const CATEGORIES = [
   { key: 'All', bn: 'সবগুলো' },
@@ -50,10 +51,9 @@ function DoctorPosterTile({ item, onOpen, hotline = '+880 1780-800071' }) {
           aria-label={L(`Inspect poster: ${item.title}`, `পোস্টার দেখুন: ${item.title}`)}
         >
           <div className="gallery-poster-portrait-frame">
-            <img
+            <Img
               src={item.image}
               alt={meta.doctorName || item.title}
-              referrerPolicy="no-referrer"
             />
           </div>
         </button>
@@ -199,7 +199,7 @@ export default function GalleryPage() {
 
           {/* Dynamic Masonry Grid */}
           {loading ? (
-            <div className="gallery-empty-box">{L('Loading hospital photos...', 'হাসপাতালের ছবি লোড হচ্ছে...')}</div>
+            <div className="gallery-empty-box page-loading">{L('Loading hospital photos...', 'হাসপাতালের ছবি লোড হচ্ছে...')}</div>
           ) : items.length === 0 ? (
             <div className="gallery-empty-box">
               <p style={{ margin: 0, color: 'var(--slate-muted)' }}>
@@ -238,10 +238,11 @@ export default function GalleryPage() {
                         onClick={() => setActiveIndex(idx)}
                         aria-label={L(`View full photo: ${item.title}`, `ছবি বড় করে দেখুন: ${item.title}`)}
                       >
-                        <img
+                        <Img
+                          priority={idx === 0}
+                          sizes="(max-width: 768px) 60vw, 620px"
                           src={item.image}
                           alt={item.title}
-                          referrerPolicy="no-referrer"
                         />
                         <div className="gallery-photo-scrim" />
                         <figcaption className="gallery-photo-overlay">
@@ -310,11 +311,12 @@ export default function GalleryPage() {
                   />
                 </div>
               ) : (
-                <img
+                <Img
+                  priority
+                  sizes="100vw"
                   src={activeItem.image}
                   alt={activeItem.title}
                   className="gallery-lightbox-img"
-                  referrerPolicy="no-referrer"
                 />
               )}
 

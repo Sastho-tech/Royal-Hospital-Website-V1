@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { api } from '../../api.js';
+import { hospitalDateOf, hospitalToday, publishTimestamp } from '../../utils/hospitalDate.js';
+import { prepareImageUpload } from '../../utils/imageUpload.js';
+import Img from '../Img.jsx';
 
 const BLOG_CATEGORIES = [
   'New Doctor Joining',
@@ -27,9 +30,7 @@ const COVER_PRESETS = [
   { label: 'Healthy Life', url: '/assets/journal-healthy-life.png' },
 ];
 
-function todayDateInput() {
-  return new Date().toISOString().slice(0, 10);
-}
+
 
 function makeEmptyPost(nextOrder = 1) {
   return {
@@ -43,7 +44,7 @@ function makeEmptyPost(nextOrder = 1) {
     displayOrder: nextOrder,
     pinned: false,
     status: 'published',
-    publishedAt: todayDateInput(),
+    publishedAt: hospitalToday(),
     publishDurationDays: 30,
     relatedDoctorSlug: '',
   };
@@ -73,7 +74,7 @@ export default function AdminBlogPanel({ posts, doctors, onRefresh, onNotify }) 
       displayOrder: post.displayOrder || 1,
       pinned: Boolean(post.pinned),
       status: post.status || 'published',
-      publishedAt: post.publishedAt ? String(post.publishedAt).slice(0, 10) : todayDateInput(),
+      publishedAt: post.publishedAt ? hospitalDateOf(post.publishedAt) : hospitalToday(),
       publishDurationDays: Number.isFinite(Number(post.publishDurationDays))
         ? Number(post.publishDurationDays)
         : 0,
@@ -81,23 +82,19 @@ export default function AdminBlogPanel({ posts, doctors, onRefresh, onNotify }) 
     });
   };
 
-  const handleUploadCover = (e) => {
+  const handleUploadCover = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const uploaded = await api.uploadAdminImage(reader.result);
-        setForm((prev) => ({ ...prev, image: uploaded.url }));
-        onNotify('Blog cover image uploaded.');
-      } catch (err) {
-        onNotify(err.message || 'Cover image upload failed.', 'error');
-      } finally {
-        setUploading(false);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const uploaded = await api.uploadAdminImage(await prepareImageUpload(file));
+      setForm((prev) => ({ ...prev, image: uploaded.url }));
+      onNotify('Blog cover image uploaded.');
+    } catch (err) {
+      onNotify(err.message || 'Cover image upload failed.', 'error');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleMove = async (index, direction) => {
@@ -116,6 +113,7 @@ export default function AdminBlogPanel({ posts, doctors, onRefresh, onNotify }) 
   };
 
   const handleDelete = async (post) => {
+    if (!window.confirm(`Delete "${post.title}"? This cannot be undone.`)) return;
     try {
       await api.deleteAdminBlogPost(post.id);
       if (editingId === post.id) startNew();
@@ -132,9 +130,10 @@ export default function AdminBlogPanel({ posts, doctors, onRefresh, onNotify }) 
     try {
       const payload = {
         ...form,
-        publishedAt: form.publishedAt
-          ? new Date(`${form.publishedAt}T09:00:00Z`).toISOString()
-          : new Date().toISOString(),
+        publishedAt: publishTimestamp(
+          form.publishedAt,
+          posts.find((post) => post.id === editingId)?.publishedAt
+        ),
         publishDurationDays: Number(form.publishDurationDays) || 0,
         displayOrder: Number(form.displayOrder) || 1,
       };
@@ -182,11 +181,11 @@ export default function AdminBlogPanel({ posts, doctors, onRefresh, onNotify }) 
               key={post.id}
               className={`admin-media-row ${editingId === post.id ? 'active' : ''}`}
             >
-              <img
+              <Img
+                sizes="160px"
                 src={post.image}
                 alt={post.title}
                 className="admin-media-thumb"
-                referrerPolicy="no-referrer"
               />
               <div className="admin-media-info">
                 <strong>
@@ -304,11 +303,11 @@ export default function AdminBlogPanel({ posts, doctors, onRefresh, onNotify }) 
         {/* Cover Image Upload */}
         <div className="admin-upload-box">
           {form.image && (
-            <img
+            <Img
+              sizes="160px"
               src={form.image}
               alt="Post cover preview"
               className="admin-upload-preview"
-              referrerPolicy="no-referrer"
             />
           )}
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10 }}>

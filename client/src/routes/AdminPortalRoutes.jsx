@@ -7,6 +7,7 @@ import AdminAccountSecurityPage from '../pages/admin/AdminAccountSecurityPage.js
 import AdminActivityLogsPage from '../pages/admin/AdminActivityLogsPage.jsx';
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage.jsx';
 import AdminForgotPasswordPage from '../pages/admin/AdminForgotPasswordPage.jsx';
+import AdminInquiriesPage from '../pages/admin/AdminInquiriesPage.jsx';
 import AdminLoginPage from '../pages/admin/AdminLoginPage.jsx';
 import {
   AdminAppointmentsRoutePage,
@@ -107,6 +108,15 @@ export default function AdminPortalRoutes() {
                 ]}
               >
                 <AdminAppointmentsRoutePage />
+              </AdminProtectedRoute>
+            }
+          />
+
+          <Route
+            path="messages"
+            element={
+              <AdminProtectedRoute requiredPermissions={['appointments.view']}>
+                <AdminInquiriesPage />
               </AdminProtectedRoute>
             }
           />

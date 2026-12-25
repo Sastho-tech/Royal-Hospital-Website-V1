@@ -4,6 +4,7 @@ import ManagingDirectorSection from '../components/ManagingDirectorSection.jsx';
 import Reveal from '../components/Reveal.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { pickSiteText, useSiteContent } from '../context/SiteContentContext.jsx';
+import Img from '../components/Img.jsx';
 
 export default function AboutPage() {
   const { lang, L } = useLanguage();
@@ -36,7 +37,7 @@ export default function AboutPage() {
           className="container"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
             gap: 52,
             alignItems: 'center',
           }}
@@ -50,10 +51,11 @@ export default function AboutPage() {
                 border: '1px solid var(--border-subtle)',
               }}
             >
-              <img
+              <Img
+                priority
+                sizes="(max-width: 768px) 60vw, 600px"
                 src={about.missionImage || '/assets/story-photo.png'}
                 alt={L('Royal Ultrasound & Hospital care', 'রয়্যাল আল্ট্রাসাউন্ড এন্ড হসপিটাল')}
-                referrerPolicy="no-referrer"
                 style={{ width: '100%', height: 380, objectFit: 'cover', display: 'block' }}
               />
             </div>

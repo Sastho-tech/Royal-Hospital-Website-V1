@@ -8,6 +8,7 @@ import {
   localizeSpecialtyName,
   localizeSpecialtyDesc,
 } from '../utils/i18n.js';
+import Img from '../components/Img.jsx';
 
 export default function ServiceDetailPage() {
   const { slug } = useParams();
@@ -16,10 +17,16 @@ export default function ServiceDetailPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    let active = true;
+    setItem(null);
+    setError('');
     api
       .getService(slug)
-      .then(setItem)
-      .catch((err) => setError(err.message));
+      .then((data) => active && setItem(data))
+      .catch((err) => active && setError(err.message));
+    return () => {
+      active = false;
+    };
   }, [slug]);
 
   if (error) {
@@ -37,7 +44,7 @@ export default function ServiceDetailPage() {
 
   if (!item) {
     return (
-      <section className="section-pad">
+      <section className="section-pad page-loading">
         <div className="container">{L('Loading service details...', 'সেবার বিস্তারিত লোড হচ্ছে...')}</div>
       </section>
     );
@@ -67,10 +74,11 @@ export default function ServiceDetailPage() {
         <div className="service-detail-shell">
           {item.image && (
             <div className="service-detail-hero-media">
-              <img
+              <Img
+                priority
+                sizes="(max-width: 768px) 60vw, 1100px"
                 src={item.image}
                 alt={item.imageAlt || localizedTitle}
-                referrerPolicy="no-referrer"
               />
             </div>
           )}

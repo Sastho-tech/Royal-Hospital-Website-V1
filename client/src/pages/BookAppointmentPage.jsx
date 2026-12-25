@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
+import { hospitalToday } from '../utils/hospitalDate.js';
 import { localizeSpecialtyName } from '../utils/i18n.js';
 
 const STEPS = [
@@ -20,15 +21,17 @@ const TIME_OPTIONS = [
 export default function BookAppointmentPage() {
   const { lang, L } = useLanguage();
   const [searchParams] = useSearchParams();
+  const { key: visitKey } = useLocation();
+  const requestedSpecialty = searchParams.get('specialty') || '';
   const [step, setStep] = useState(1);
   const [doctors, setDoctors] = useState([]);
   const [specialties, setSpecialties] = useState([]);
 
-  const [careMode, setCareMode] = useState('doctor');
-  const [doctorSlug, setDoctorSlug] = useState(searchParams.get('doctor') || 'dr-harun-ur-rashid');
-  const [specialty, setSpecialty] = useState(searchParams.get('specialty') || 'ENT');
+  const [careMode, setCareMode] = useState(requestedSpecialty ? 'specialty' : 'doctor');
+  const [doctorSlug, setDoctorSlug] = useState(searchParams.get('doctor') || '');
+  const [specialty, setSpecialty] = useState('');
   const [visitPreference, setVisitPreference] = useState('In-person hospital visit');
-  const [preferredDate, setPreferredDate] = useState('2026-12-05');
+  const [preferredDate, setPreferredDate] = useState(() => hospitalToday(Date.now() + 24 * 60 * 60 * 1000));
   const [preferredTime, setPreferredTime] = useState('Morning');
 
   const [patientName, setPatientName] = useState('');
@@ -47,8 +50,52 @@ export default function BookAppointmentPage() {
 
   useEffect(() => {
     api.getDoctors().then((d) => setDoctors(d.doctors)).catch(() => {});
-    api.getServices().then((s) => setSpecialties(s.specialties)).catch(() => {});
-  }, []);
+    api
+      .getServices()
+      .then((s) => {
+        setSpecialties(s.specialties);
+        // Links carry either the department's name or its filter label, e.g. "Heart care"
+        const match = s.specialties.find((item) =>
+          [item.name, item.filterTag].includes(requestedSpecialty)
+        );
+        if (match) setSpecialty(match.name);
+      })
+      .catch(() => {});
+  }, [requestedSpecialty]);
+
+  // Show the top of each new step
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current !== step) window.scrollTo({ top: 0, behavior: 'instant' });
+    shownStep.current = step;
+  }, [step]);
+
+  // "Book an Appointment" in the menu starts again after a finished booking
+  const finishedVisit = useRef('');
+  useEffect(() => {
+    if (finishedVisit.current && finishedVisit.current !== visitKey) {
+      finishedVisit.current = '';
+      setReceipt(null);
+      setStep(1);
+    }
+  }, [visitKey]);
+
+  const handleChooseCare = () => {
+    if (careMode === 'doctor' && !selectedDoctor) {
+      setError(L('Please choose a doctor.', 'অনুগ্রহ করে একজন ডাক্তার নির্বাচন করুন।'));
+      return;
+    }
+    if (careMode === 'specialty' && !specialty) {
+      setError(L('Please choose a department.', 'অনুগ্রহ করে একটি ডিপার্টমেন্ট নির্বাচন করুন।'));
+      return;
+    }
+    if (!preferredDate || preferredDate < hospitalToday()) {
+      setError(L('Please choose today or a future date.', 'আজকের অথবা পরের কোনো তারিখ নির্বাচন করুন।'));
+      return;
+    }
+    setError('');
+    setStep(2);
+  };
 
   const selectedDoctor = doctors.find((d) => d.slug === doctorSlug);
 
@@ -77,6 +124,7 @@ export default function BookAppointmentPage() {
       });
       setReceipt(created);
       window.dispatchEvent(new CustomEvent('royal:appointment-booked'));
+      finishedVisit.current = visitKey;
       setStep(4);
     } catch (err) {
       setError(err.message);
@@ -215,6 +263,7 @@ export default function BookAppointmentPage() {
                     value={doctorSlug}
                     onChange={(e) => setDoctorSlug(e.target.value)}
                   >
+                    <option value="">{L('Select a doctor', 'ডাক্তার নির্বাচন করুন')}</option>
                     {doctors.map((doc) => (
                       <option key={doc.slug} value={doc.slug}>
                         {doc.name}
@@ -236,6 +285,7 @@ export default function BookAppointmentPage() {
                     value={specialty}
                     onChange={(e) => setSpecialty(e.target.value)}
                   >
+                    <option value="">{L('Select a department', 'ডিপার্টমেন্ট নির্বাচন করুন')}</option>
                     {specialties.map((s) => (
                       <option key={s.slug} value={s.name}>
                         {localizeSpecialtyName(s, lang)}
@@ -280,6 +330,7 @@ export default function BookAppointmentPage() {
                     id="pref-date"
                     type="date"
                     className="input-control"
+                    min={hospitalToday()}
                     value={preferredDate}
                     onChange={(e) => setPreferredDate(e.target.value)}
                   />
@@ -308,8 +359,10 @@ export default function BookAppointmentPage() {
                 </div>
               </div>
 
+              {error && <p role="alert" style={{ margin: 0, color: '#b42318', fontSize: 14 }}>{error}</p>}
+
               <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <button type="button" className="btn btn-primary" onClick={() => setStep(2)}>
+                <button type="button" className="btn btn-primary" onClick={handleChooseCare}>
                   <span>{L('Continue to patient details', 'রোগীর তথ্য দিন')}</span>
                   <span>→</span>
                 </button>
@@ -349,7 +402,7 @@ export default function BookAppointmentPage() {
                   />
                 </div>
                 <div className="finder-field">
-                  <label htmlFor="patient-address">{L('Address *', 'ঠিকানা *')}</label>
+                  <label htmlFor="patient-address">{createPatientAccount ? L('Address *', 'ঠিকানা *') : L('Address', 'ঠিকানা')}</label>
                   <input
                     id="patient-address"
                     type="text"
@@ -363,7 +416,7 @@ export default function BookAppointmentPage() {
 
               <div className="grid-2" style={{ gap: 20 }}>
                 <div className="finder-field">
-                  <label htmlFor="patient-age">{L('Age *', 'বয়স *')}</label>
+                  <label htmlFor="patient-age">{L('Age', 'বয়স')}</label>
                   <input
                     id="patient-age"
                     type="number"

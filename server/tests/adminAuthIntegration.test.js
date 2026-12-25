@@ -699,7 +699,7 @@ test('Hospital Admin Authentication, RBAC, Security Controls & Patient Domain Is
         doctorSlug: 'dr-harun-ur-rashid',
         doctorName: 'Dr. Harun-Ur-Rashid',
         specialty: 'ENT Specialist & Surgeon',
-        preferredDate: '2026-12-20',
+        preferredDate: '2099-12-20',
         preferredTime: '5:00 PM – 6:00 PM',
         createPatientAccount: true,
         patientPassword: 'Salma#Pass2026',
@@ -723,7 +723,7 @@ test('Hospital Admin Authentication, RBAC, Security Controls & Patient Domain Is
     // Registering with someone else's phone number must not reveal their guest bookings
     const victimPhone = '+8801819556677';
     const guestBooking = await createHttpClient(baseUrl).request('POST', '/api/appointments', {
-      body: { patientName: 'Guest Patient', patientPhone: victimPhone, preferredDate: '2026-12-21' },
+      body: { patientName: 'Guest Patient', patientPhone: victimPhone, preferredDate: '2099-12-21' },
     });
     assert.equal(guestBooking.status, 201);
     const attacker = createHttpClient(baseUrl);

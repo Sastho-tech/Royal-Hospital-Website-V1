@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { api } from '../../api.js';
 import { HOSPITAL_MEDIA_OPTIONS } from '../../context/SiteContentContext.jsx';
+import { prepareImageUpload } from '../../utils/imageUpload.js';
+import Img from '../Img.jsx';
 
 export default function AdminImageField({
   label = 'Section / Card Image',
@@ -10,43 +12,30 @@ export default function AdminImageField({
 }) {
   const [uploading, setUploading] = useState(false);
 
-  const handleFileChange = (e) => {
+  const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      onNotify?.('Only PNG, JPEG, and WEBP image files are allowed.', 'error');
-      return;
+    setUploading(true);
+    try {
+      const uploaded = await api.uploadAdminImage(await prepareImageUpload(file));
+      onChange(uploaded.url);
+      onNotify?.('Image uploaded and ready to save.');
+    } catch (err) {
+      onNotify?.(err.message || 'Image upload failed.', 'error');
+    } finally {
+      setUploading(false);
     }
-    if (file.size > 5 * 1024 * 1024) {
-      onNotify?.('Please choose an image smaller than 5 MB.', 'error');
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = async () => {
-      setUploading(true);
-      try {
-        const res = await api.uploadAdminImage(String(reader.result || ''));
-        onChange(res.url);
-        onNotify?.('Image uploaded and ready to save.');
-      } catch (err) {
-        onNotify?.(err.message || 'Image upload failed.', 'error');
-      } finally {
-        setUploading(false);
-      }
-    };
-    reader.readAsDataURL(file);
   };
 
   const libraryMatch = HOSPITAL_MEDIA_OPTIONS.some((opt) => opt.value === value) ? value : '';
 
   return (
     <div className="admin-upload-box">
-      <img
+      <Img
+        sizes="160px"
         src={value || '/assets/diagnostics-photo.png'}
         alt={label}
         className="admin-upload-preview"
-        referrerPolicy="no-referrer"
       />
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
         <label className="admin-field" style={{ gap: 4 }}>

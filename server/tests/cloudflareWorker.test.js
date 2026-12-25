@@ -118,7 +118,7 @@ test('the site runs on Cloudflare Workers and keeps its data', { timeout: 110_00
     const { status, data } = await patient('POST', '/api/appointments', {
       patientName: longName,
       patientPhone: '01712345678',
-      preferredDate: '2026-12-30',
+      preferredDate: '2099-12-30',
       patientAge: '40',
       patientAddress: 'Taherpur',
       createPatientAccount: true,

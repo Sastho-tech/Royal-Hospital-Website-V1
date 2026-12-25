@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { readDb } from '../store/jsonStore.js';
+import { readCollections } from '../store/jsonStore.js';
 import { sortGalleryItems } from '../utils/cmsLogic.js';
 
 const router = Router();
@@ -7,7 +7,7 @@ const router = Router();
 router.get('/', async (req, res) => {
   try {
     const { category = '' } = req.query;
-    const db = await readDb();
+    const db = await readCollections('gallery');
     const items = sortGalleryItems(db.gallery, {
       category: String(category),
       includeHidden: false,

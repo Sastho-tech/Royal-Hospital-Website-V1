@@ -17,6 +17,7 @@ const NAV_GROUPS = [
         bn: 'অ্যাপয়েন্টমেন্ট',
         perms: ['appointments.view', 'appointments.view_own', 'appointments.view_department'],
       },
+      { to: `${ADMIN_BASE_PATH}/messages`, label: 'Contact Messages', bn: 'যোগাযোগ বার্তা', perms: ['appointments.view'] },
       { to: `${ADMIN_BASE_PATH}/patients`, label: 'Patients', bn: 'রোগী তালিকা', perms: ['patients.view'] },
       { to: `${ADMIN_BASE_PATH}/doctors`, label: 'Doctors', bn: 'ডাক্তার তালিকা', perms: ['doctors.view'] },
       { to: `${ADMIN_BASE_PATH}/departments`, label: 'Departments', bn: 'ডিপার্টমেন্টসমূহ', perms: ['departments.view'] },
@@ -48,6 +49,7 @@ const NAV_GROUPS = [
 const ROUTE_LABELS = {
   '/admin/dashboard': { en: 'Overview Dashboard', bn: 'ওভারভিউ ড্যাশবোর্ড' },
   '/admin/appointments': { en: 'Appointments List', bn: 'অ্যাপয়েন্টমেন্ট তালিকা' },
+  '/admin/messages': { en: 'Contact Messages', bn: 'যোগাযোগ বার্তা' },
   '/admin/patients': { en: 'Online Registered Patients', bn: 'অনলাইনে নিবন্ধিত রোগী' },
   '/admin/doctors': { en: 'Doctors Directory', bn: 'ডাক্তারদের তালিকা' },
   '/admin/departments': { en: 'Departments & Specialties', bn: 'আমাদের ডিপার্টমেন্টসমূহ' },

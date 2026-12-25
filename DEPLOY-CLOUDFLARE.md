@@ -65,6 +65,23 @@ Cloudflare dashboard. It has a free allowance, but Cloudflare may ask for a paym
    npx wrangler secret delete SUPER_ADMIN_PASSWORD
    ```
 
+## Alternative: deploy from GitHub in the dashboard
+
+1. In the Cloudflare dashboard, turn on R2 and create the bucket `royal-hospital-uploads`.
+2. Under **Workers & Pages**, create an application from the GitHub repository. Use:
+
+   | Setting | Value |
+   |---|---|
+   | Project name | `royal-hospital` |
+   | Build command | `npm ci && npm run build` |
+   | Deploy command | `npx wrangler deploy` |
+   | Build variable | `SKIP_DEPENDENCY_INSTALL` = `1` |
+
+3. After the first deployment, add the `SUPER_ADMIN_*` values from above as secrets in the
+   Worker's settings.
+
+Every push to the production branch then updates the website.
+
 ## Later updates
 
 Run `npm run cf:deploy` again. The database and uploaded images are kept.
@@ -93,3 +110,9 @@ put the four `SUPER_ADMIN_...` values in a `.dev.vars` file (ignored by Git).
 
 `npm test` tests the Node.js version. `npm run build` followed by `npm run test:worker` tests
 the Cloudflare version.
+
+## Website photos
+
+After adding or replacing a photo in `client/public/assets`, run
+`python3 scripts/optimize-images.py` (needs `pip install pillow`). It makes the small copies
+that phones download. Photos uploaded in the admin portal are shrunk automatically.

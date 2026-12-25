@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api.js';
 import AdminImageField from './AdminImageField.jsx';
+import Img from '../Img.jsx';
 
 const EMPTY_FORM = {
   kind: 'service',
@@ -257,11 +258,11 @@ export default function AdminServicesPanel({ services = [], specialties = [], on
                     font: 'inherit',
                   }}
                 >
-                  <img
+                  <Img
+                    sizes="160px"
                     src={item.image || '/assets/diagnostics-photo.png'}
                     alt={item.name}
                     className="admin-media-thumb"
-                    referrerPolicy="no-referrer"
                   />
                   <div className="admin-media-info">
                     <strong>{item.name}</strong>

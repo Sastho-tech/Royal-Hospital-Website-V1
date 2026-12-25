@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "main": "index.js",
+  "imports": {
+    "#platform": {
+      "workerd": "./platform/cloudflare.js",
+      "default": "./platform/node.js"
+    }
+  },
   "scripts": {
     "dev": "node --watch index.js",
     "start": "node index.js"

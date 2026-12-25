@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
-import { getDb } from '../db/database.js';
+import { getDb, runInTransaction } from '../db/database.js';
 import {
   buildCookieOptions,
   buildTotpUri,
+  DUMMY_PASSWORD_HASH,
   generateSecureToken,
   generateTotpSecret,
   hashPassword,
@@ -22,9 +23,6 @@ export const ADMIN_SESSION_COOKIE = 'royal_admin_session';
 export const STANDARD_SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
 export const REMEMBER_ME_SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
 export const RESET_TOKEN_TTL_MS = 30 * 60 * 1000; // 30 minutes
-
-// Precomputed dummy scrypt hash to prevent timing-based user enumeration on unknown accounts
-const DUMMY_PASSWORD_HASH = hashPassword('RoyalHospitalTimingGuard#2026!');
 
 export class AuthError extends Error {
   constructor(message, status = 401, code = 'AUTH_ERROR', extra = {}) {
@@ -690,8 +688,7 @@ export function completePasswordReset({ db = getDb(), token, newPassword, req = 
   const nowIso = new Date(nowMs).toISOString();
   const nextHash = hashPassword(newPassword);
 
-  db.exec('BEGIN');
-  try {
+  runInTransaction(db, () => {
     db.prepare(
       `
       UPDATE staff_users
@@ -716,12 +713,7 @@ export function completePasswordReset({ db = getDb(), token, newPassword, req = 
       metadata: { sessionsRevoked: true },
       req,
     });
-
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  });
 
   return { ok: true };
 }

@@ -1,14 +1,21 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { DatabaseSync } from 'node:sqlite';
+import { loadMigrations, openDatabase } from '#platform';
 import { SYSTEM_PERMISSIONS, SYSTEM_ROLES } from '../utils/rbacDefinitions.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
-const DEFAULT_DB_PATH = process.env.ADMIN_DB_PATH || path.join(__dirname, 'hospital.sqlite');
-
 let sharedDbInstance = null;
+
+/** Runs a synchronous function atomically: an exception undoes all of its writes. */
+export function runInTransaction(db, fn) {
+  if (db.transaction) return db.transaction(fn);
+  db.exec('BEGIN');
+  try {
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
 
 function ensureMigrationTable(db) {
   db.exec(`
@@ -22,37 +29,28 @@ function ensureMigrationTable(db) {
 
 export function runMigrations(db) {
   ensureMigrationTable(db);
-  const files = fs
-    .readdirSync(MIGRATIONS_DIR)
-    .filter((file) => file.endsWith('.sql'))
-    .sort();
-
   const existingStmt = db.prepare('SELECT version FROM schema_migrations WHERE version = ?');
   const insertMigration = db.prepare(
     'INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)'
   );
 
   const applied = [];
-  for (const file of files) {
+  for (const { name: file, sql } of loadMigrations()) {
     const version = file.split('_')[0];
     const already = existingStmt.get(version);
     if (already) continue;
 
-    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8');
-    db.exec('BEGIN');
-    try {
+    runInTransaction(db, () => {
       db.exec(sql);
       insertMigration.run(version, file, new Date().toISOString());
-      db.exec('COMMIT');
-      applied.push(file);
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
-    }
+    });
+    applied.push(file);
   }
   return applied;
 }
 
+// Runs at every startup. Rows that are already up to date are skipped, because even
+// writes that change nothing count towards Cloudflare's daily limit.
 export function seedRbacSystem(db) {
   const now = new Date().toISOString();
 
@@ -74,6 +72,15 @@ export function seedRbacSystem(db) {
       updated_at = excluded.updated_at
   `);
 
+  const permIsCurrent = db.prepare(
+    'SELECT 1 FROM permissions WHERE permission_key = ? AND module = ? AND description = ?'
+  );
+  const roleIsCurrent = db.prepare(
+    'SELECT 1 FROM roles WHERE slug = ? AND name = ? AND description = ? AND is_system_role = ?'
+  );
+  const hasRolePerm = db.prepare(
+    'SELECT 1 FROM role_permissions WHERE role_id = ? AND permission_id = ?'
+  );
   const selectRoleBySlug = db.prepare('SELECT id FROM roles WHERE slug = ?');
   const selectPermByKey = db.prepare('SELECT id FROM permissions WHERE permission_key = ?');
   const countRolePerms = db.prepare('SELECT COUNT(*) AS cnt FROM role_permissions WHERE role_id = ?');
@@ -82,14 +89,15 @@ export function seedRbacSystem(db) {
     VALUES (?, ?)
   `);
 
-  db.exec('BEGIN');
-  try {
+  runInTransaction(db, () => {
     for (const perm of SYSTEM_PERMISSIONS) {
-      upsertPerm.run(perm.key, perm.module, perm.description);
+      const values = [perm.key, perm.module, perm.description];
+      if (!permIsCurrent.get(...values)) upsertPerm.run(...values);
     }
 
     for (const role of SYSTEM_ROLES) {
-      upsertRole.run(role.slug, role.name, role.description, role.isSystemRole ? 1 : 0, now, now);
+      const values = [role.slug, role.name, role.description, role.isSystemRole ? 1 : 0];
+      if (!roleIsCurrent.get(...values)) upsertRole.run(...values, now, now);
       const roleRow = selectRoleBySlug.get(role.slug);
       if (!roleRow) continue;
 
@@ -98,29 +106,17 @@ export function seedRbacSystem(db) {
       if (role.slug === 'super_admin' || existingCount === 0) {
         for (const permKey of role.permissions) {
           const permRow = selectPermByKey.get(permKey);
-          if (permRow) {
+          if (permRow && !hasRolePerm.get(roleRow.id, permRow.id)) {
             insertRolePerm.run(roleRow.id, permRow.id);
           }
         }
       }
     }
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  });
 }
 
-export function createDatabase(dbPath = DEFAULT_DB_PATH) {
-  if (dbPath !== ':memory:') {
-    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-  }
-  const db = new DatabaseSync(dbPath);
-  db.exec('PRAGMA foreign_keys = ON;');
-  if (dbPath !== ':memory:') {
-    db.exec('PRAGMA journal_mode = WAL;');
-  }
-  db.exec('PRAGMA busy_timeout = 5000;');
+export function createDatabase(dbPath) {
+  const db = openDatabase(dbPath);
   runMigrations(db);
   seedRbacSystem(db);
   return db;
@@ -128,11 +124,13 @@ export function createDatabase(dbPath = DEFAULT_DB_PATH) {
 
 export function getDb() {
   if (!sharedDbInstance) {
-    sharedDbInstance = createDatabase(DEFAULT_DB_PATH);
+    sharedDbInstance = createDatabase();
   }
   return sharedDbInstance;
 }
 
-export function setDbForTesting(db) {
+export function setDb(db) {
   sharedDbInstance = db;
 }
+
+export { setDb as setDbForTesting };

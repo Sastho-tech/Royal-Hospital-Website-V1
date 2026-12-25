@@ -6,6 +6,20 @@ const SCRYPT_R = 8;
 const SCRYPT_P = 1;
 const SCRYPT_KEYLEN = 64;
 
+/**
+ * Matches no password but takes as long to verify as a real hash. Checked for unknown
+ * accounts to prevent timing-based enumeration. Fixed, because Cloudflare Workers
+ * cannot generate random values while modules load.
+ */
+export const DUMMY_PASSWORD_HASH = [
+  'scrypt',
+  SCRYPT_N,
+  SCRYPT_R,
+  SCRYPT_P,
+  '0'.repeat(32),
+  '0'.repeat(SCRYPT_KEYLEN * 2),
+].join('$');
+
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 /**

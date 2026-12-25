@@ -5,6 +5,7 @@ import { readDb } from '../store/jsonStore.js';
 import { createSlidingWindowRateLimiter, getClientIp } from '../utils/rateLimiter.js';
 import {
   buildCookieOptions,
+  DUMMY_PASSWORD_HASH,
   generateSecureToken,
   hashPassword,
   hashToken,
@@ -15,8 +16,6 @@ import {
 
 export const PATIENT_SESSION_COOKIE = 'royal_patient_session';
 const PATIENT_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
-const DUMMY_PATIENT_HASH = hashPassword('RoyalPatientTimingGuard2026!');
-
 const patientLimiter = createSlidingWindowRateLimiter({
   windowMs: 15 * 60 * 1000,
   maxRequests: 30,
@@ -205,7 +204,7 @@ router.post('/login', (req, res) => {
       .get(phone);
 
     if (!row) {
-      verifyPassword(password, DUMMY_PATIENT_HASH);
+      verifyPassword(password, DUMMY_PASSWORD_HASH);
       return res.status(401).json({ error: 'Invalid phone number or password.' });
     }
 

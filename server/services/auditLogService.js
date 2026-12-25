@@ -93,9 +93,14 @@ export function queryAdminActivityLogs({
     params.push(Number(actorUserId));
   }
   if (search && String(search).trim()) {
-    const like = `%${String(search).trim()}%`;
-    clauses.push('(l.action LIKE ? OR l.actor_email LIKE ? OR l.target_id LIKE ? OR l.metadata LIKE ?)');
-    params.push(like, like, like, like);
+    // instr() rather than LIKE: Cloudflare limits LIKE patterns to 50 bytes
+    const term = String(search).trim();
+    clauses.push(
+      `(${['action', 'actor_email', 'target_id', 'metadata']
+        .map((column) => `instr(lower(l.${column}), lower(?)) > 0`)
+        .join(' OR ')})`
+    );
+    params.push(term, term, term, term);
   }
 
   const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';

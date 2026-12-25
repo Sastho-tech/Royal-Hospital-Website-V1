@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDb } from '../db/database.js';
+import { getDb, runInTransaction } from '../db/database.js';
 import { readDb } from '../store/jsonStore.js';
 import {
   requireAdminAuth,
@@ -166,9 +166,8 @@ router.post('/users', requirePermission('staff.create'), (req, res) => {
     const now = new Date().toISOString();
     const passwordHash = hashPassword(password);
 
-    db.exec('BEGIN');
     let userId;
-    try {
+    runInTransaction(db, () => {
       const info = db
         .prepare(
           `
@@ -198,12 +197,7 @@ router.post('/users', requirePermission('staff.create'), (req, res) => {
         metadata: { email, username, role: roleRow.slug, departmentId, doctorId },
         req,
       });
-
-      db.exec('COMMIT');
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
-    }
+    });
 
     return res.status(201).json({ user: loadStaffUserWithPermissions(db, userId) });
   } catch (err) {
@@ -268,8 +262,7 @@ router.patch('/users/:id', requirePermission('staff.update'), (req, res) => {
     }
 
     const now = new Date().toISOString();
-    db.exec('BEGIN');
-    try {
+    runInTransaction(db, () => {
       db.prepare(
         `
         UPDATE staff_users
@@ -303,12 +296,7 @@ router.patch('/users/:id', requirePermission('staff.update'), (req, res) => {
         },
         req,
       });
-
-      db.exec('COMMIT');
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
-    }
+    });
 
     return res.json({ user: loadStaffUserWithPermissions(db, targetId) });
   } catch (err) {
@@ -491,9 +479,8 @@ router.post('/roles', requirePermission('roles.manage'), (req, res) => {
     const now = new Date().toISOString();
     const permKeys = Array.isArray(permissions) ? [...new Set(permissions.map(String))] : [];
 
-    db.exec('BEGIN');
     let roleId;
-    try {
+    runInTransaction(db, () => {
       const info = db
         .prepare(
           'INSERT INTO roles (slug, name, description, is_system_role, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)'
@@ -519,12 +506,7 @@ router.post('/roles', requirePermission('roles.manage'), (req, res) => {
         metadata: { name: cleanName, permissionCount: permKeys.length },
         req,
       });
-
-      db.exec('COMMIT');
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
-    }
+    });
 
     return res.status(201).json({
       role: { id: roleId, slug, name: cleanName, description: String(description || '').trim(), isSystemRole: false, permissions: permKeys },
@@ -555,8 +537,7 @@ router.patch('/roles/:id/permissions', requirePermission('roles.manage'), (req, 
 
     const now = new Date().toISOString();
     const validKeys = [];
-    db.exec('BEGIN');
-    try {
+    runInTransaction(db, () => {
       db.prepare('DELETE FROM role_permissions WHERE role_id = ?').run(roleId);
       const findPerm = db.prepare('SELECT id, permission_key AS key FROM permissions WHERE permission_key = ?');
       const addPerm = db.prepare('INSERT OR IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)');
@@ -580,11 +561,7 @@ router.patch('/roles/:id/permissions', requirePermission('roles.manage'), (req, 
         metadata: { roleName: role.name, permissions: validKeys },
         req,
       });
-      db.exec('COMMIT');
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
-    }
+    });
 
     return res.json({ roleId, slug: role.slug, permissions: validKeys });
   } catch (err) {
@@ -669,12 +646,14 @@ router.get('/patients', requirePermission('patients.view'), (req, res) => {
           SELECT id, full_name AS fullName, phone, address, age, gender, status,
                  last_login_at AS lastLoginAt, created_at AS createdAt
           FROM patients
-          WHERE full_name LIKE ? OR phone LIKE ? OR address LIKE ?
+          WHERE instr(lower(full_name), lower(?)) > 0
+             OR instr(lower(phone), lower(?)) > 0
+             OR instr(lower(address), lower(?)) > 0
           ORDER BY created_at DESC
           LIMIT 200
         `
         )
-        .all(`%${q}%`, `%${q}%`, `%${q}%`)
+        .all(q, q, q)
     : db
         .prepare(
           `

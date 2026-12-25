@@ -1,7 +1,5 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { saveUpload } from '#platform';
 import { Router } from 'express';
 import { getDb } from '../db/database.js';
 import { generateReference, readDb, writeDb } from '../store/jsonStore.js';
@@ -31,8 +29,6 @@ import {
 } from '../utils/cmsLogic.js';
 import { aggregateVisitAnalytics } from '../utils/analyticsLogic.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const UPLOAD_DIR = path.resolve(__dirname, '..', 'uploads');
 const router = Router();
 
 router.use(verifyAdminOrigin);
@@ -213,15 +209,8 @@ router.post(
       const { dataUrl } = req.body || {};
       const { buffer, ext } = validateUploadedImageBase64(dataUrl);
 
-      await fs.mkdir(UPLOAD_DIR, { recursive: true });
       const fileName = `${crypto.randomUUID()}${ext}`;
-      const resolvedPath = path.resolve(UPLOAD_DIR, fileName);
-
-      if (!resolvedPath.startsWith(UPLOAD_DIR + path.sep)) {
-        return res.status(400).json({ error: 'Invalid upload destination.' });
-      }
-
-      await fs.writeFile(resolvedPath, buffer);
+      await saveUpload(fileName, buffer);
       logAdminActivity({
         actorUserId: req.adminUser.id,
         actorEmail: req.adminUser.email,

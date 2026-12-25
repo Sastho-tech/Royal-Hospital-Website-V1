@@ -1,6 +1,4 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readStoredData, writeStoredData } from '#platform';
 import {
   DIAGNOSTIC_SERVICES,
   DOCTORS,
@@ -10,9 +8,6 @@ import {
 } from '../data/seed.js';
 import { DEFAULT_SITE_CONTENT } from '../data/siteContentSeed.js';
 import { mergeSiteContent } from '../utils/cmsLogic.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DB_PATH = path.join(__dirname, 'db.json');
 
 function createDefaultDb() {
   return {
@@ -28,19 +23,13 @@ function createDefaultDb() {
   };
 }
 
-async function ensureDb() {
-  try {
-    await fs.access(DB_PATH);
-  } catch {
-    await fs.mkdir(path.dirname(DB_PATH), { recursive: true });
-    await fs.writeFile(DB_PATH, JSON.stringify(createDefaultDb(), null, 2), 'utf8');
-  }
-}
-
 export async function readDb() {
-  await ensureDb();
-  const raw = await fs.readFile(DB_PATH, 'utf8');
-  const parsed = JSON.parse(raw);
+  const parsed = await readStoredData();
+  if (!parsed) {
+    const initial = createDefaultDb();
+    await writeStoredData(initial);
+    return initial;
+  }
 
   // Backfill newly introduced CMS collections cleanly on existing db.json files
   let mutated = false;
@@ -84,15 +73,14 @@ export async function readDb() {
   }
 
   if (mutated) {
-    await fs.writeFile(DB_PATH, JSON.stringify(parsed, null, 2), 'utf8');
+    await writeStoredData(parsed);
   }
 
   return parsed;
 }
 
 export async function writeDb(data) {
-  await ensureDb();
-  await fs.writeFile(DB_PATH, JSON.stringify(data, null, 2), 'utf8');
+  await writeStoredData(data);
 }
 
 export function generateReference(prefix = 'RYL') {

@@ -1,0 +1,95 @@
+# Deploy to Cloudflare Workers
+
+The whole site runs as one Worker:
+
+| Part | Where it runs | Config in `wrangler.jsonc` |
+|---|---|---|
+| React website | Workers static assets | `assets` |
+| Express API and database | One Durable Object with SQLite storage | `durable_objects` |
+| Images uploaded in the admin portal | R2 bucket `royal-hospital-uploads` | `r2_buckets` |
+
+`npm start` still runs the site as a normal Node.js server, with its data on local disk.
+
+## First deployment
+
+You need Node.js 22.19 or later and a Cloudflare account. Turn on **R2** once in the
+Cloudflare dashboard. It has a free allowance, but Cloudflare may ask for a payment method.
+
+1. Install and sign in:
+
+   ```bash
+   npm install
+   ```
+
+   ```bash
+   npx wrangler login
+   ```
+
+2. Create the bucket for uploaded images:
+
+   ```bash
+   npx wrangler r2 bucket create royal-hospital-uploads
+   ```
+
+3. Deploy. The command prints your `https://royal-hospital.<account>.workers.dev` address:
+
+   ```bash
+   npm run cf:deploy
+   ```
+
+4. Create the first admin account. Each command asks for a value. Set the password last:
+
+   ```bash
+   npx wrangler secret put SUPER_ADMIN_NAME
+   ```
+
+   ```bash
+   npx wrangler secret put SUPER_ADMIN_EMAIL
+   ```
+
+   ```bash
+   npx wrangler secret put SUPER_ADMIN_USERNAME
+   ```
+
+   ```bash
+   npx wrangler secret put SUPER_ADMIN_PASSWORD
+   ```
+
+   The password needs at least 10 characters, with upper and lower case letters, a number
+   and a symbol. The account is created on the next request. If login fails, run
+   `npx wrangler tail`, reload the site and look for "Super Admin provisioning failed".
+
+5. Sign in at `/admin`, then remove the password secret. The account stays:
+
+   ```bash
+   npx wrangler secret delete SUPER_ADMIN_PASSWORD
+   ```
+
+## Later updates
+
+Run `npm run cf:deploy` again. The database and uploaded images are kept.
+
+Do not rename the `HospitalServer` class, the Worker, or the `'main'` object name in
+`server/worker/index.js`. The database belongs to them, so the site would start empty.
+
+A new file in `server/db/migrations` must also be added to `server/platform/cloudflare.js`.
+`npm test` fails if it is missing.
+
+## Custom domain
+
+In the Cloudflare dashboard, open the Worker, then **Settings > Domains & Routes > Add >
+Custom domain**. The domain must use Cloudflare DNS.
+
+## Password reset emails
+
+The app sends email only through an HTTP webhook. Set `SMTP_HOST`, `SMTP_PORT`, `EMAIL_FROM`,
+`EMAIL_WEBHOOK_URL`, `EMAIL_WEBHOOK_TOKEN` and `ADMIN_PORTAL_URL` (for example
+`https://your-domain/admin`) as secrets. The two SMTP values only mark email as configured.
+
+## Run and test locally
+
+`npm run cf:dev` runs the site on Cloudflare's local runtime. To create a local admin account,
+put the four `SUPER_ADMIN_...` values in a `.dev.vars` file (ignored by Git).
+
+`npm test` tests the Node.js version. `npm run build` followed by `npm run test:worker` tests
+the Cloudflare version.

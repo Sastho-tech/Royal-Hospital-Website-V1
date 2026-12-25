@@ -1,4 +1,4 @@
-import { getDb } from '../db/database.js';
+import { getDb, runInTransaction } from '../db/database.js';
 import { hashPassword, validateStrongPassword } from '../utils/securityCrypto.js';
 import { logAdminActivity } from '../services/auditLogService.js';
 
@@ -73,9 +73,8 @@ export function provisionInitialSuperAdmin({
   const now = new Date().toISOString();
   const passwordHash = hashPassword(password);
 
-  db.exec('BEGIN');
   let userId;
-  try {
+  runInTransaction(db, () => {
     const insertUser = db.prepare(`
       INSERT INTO staff_users (
         full_name, email, username, password_hash, role_id, status, password_changed_at, created_at, updated_at
@@ -110,12 +109,7 @@ export function provisionInitialSuperAdmin({
       metadata: { source, username: cleanUsername, role: 'super_admin' },
       req,
     });
-
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  });
 
   return {
     id: userId,

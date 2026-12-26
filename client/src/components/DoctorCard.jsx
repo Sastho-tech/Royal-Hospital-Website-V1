@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { getDoctorInitials, isOnLeave, normalizeChamberDays } from '../utils/doctorSchedule.js';
-import { formatChamberSummaryLocalized, localizeDoctorStatus, localizeSpecialtyName } from '../utils/i18n.js';
+import { formatChamberHours, formatChamberSummaryLocalized, localizeDoctorStatus, localizeSpecialtyName } from '../utils/i18n.js';
 import Img from './Img.jsx';
 
 export default function DoctorCard({ doctor }) {
   const { lang, L } = useLanguage();
   const activeDays = normalizeChamberDays(doctor.chamberDays);
   const chamberSummary = formatChamberSummaryLocalized(activeDays, lang);
+  const chamberHours = formatChamberHours(doctor, lang);
   const initials = getDoctorInitials(doctor.name);
   const displayName =
     lang === 'bn' && typeof doctor.nameBn === 'string' && doctor.nameBn.trim()
@@ -69,7 +70,7 @@ export default function DoctorCard({ doctor }) {
         {/* Middle Row: Split Chamber Schedule Strip */}
         <div
           className="doctor-schedule-panel"
-          aria-label={`${L("Doctor's Chamber Time", 'ডাক্তারের চেম্বারের সময়')}: ${chamberSummary}${doctor.chamberHours ? `, ${doctor.chamberHours}` : ''}`}
+          aria-label={`${L("Doctor's Chamber Time", 'ডাক্তারের চেম্বারের সময়')}: ${chamberSummary}${chamberHours ? `, ${chamberHours}` : ''}`}
         >
           <div className="doctor-schedule-label">
             <svg
@@ -127,7 +128,7 @@ export default function DoctorCard({ doctor }) {
                 <polyline points="12 6 12 12 16 14" />
               </svg>
               <span className="tabular-nums">
-                {doctor.chamberHours || L('By appointment', 'অ্যাপয়েন্টমেন্ট সাপেক্ষে')}
+                {chamberHours || L('Call to confirm the time', 'সময় জানতে কল করুন')}
               </span>
             </div>
           </div>

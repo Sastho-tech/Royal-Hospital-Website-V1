@@ -129,3 +129,8 @@ requests turned off, the page uses the website's own form and the admin portal.
 3. Start a new build. Remove the site key and build again to switch it off.
 
 Requests sent through Sastho appear in Sastho, not in the website's admin portal.
+
+Every 10 minutes the Worker also reads the chamber days and hours of 6 doctors from Sastho, so all
+of them are checked about every 20 minutes. The website shows these in place of the times in the
+admin portal. This part needs no site key. For another host, set the runtime variable
+`SASTHO_API_URL`.

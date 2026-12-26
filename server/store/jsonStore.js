@@ -97,6 +97,12 @@ export async function readCollections(...names) {
   return readDb();
 }
 
+/** Chamber times read from Sastho, by doctor slug. Empty until the first check. */
+export async function readSasthoSchedule() {
+  const partial = await readStoredData(['sasthoSchedule']);
+  return partial?.sasthoSchedule || {};
+}
+
 export async function writeDb(data) {
   await writeStoredData(data);
 }

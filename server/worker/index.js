@@ -10,6 +10,7 @@ import { createApp } from '../app.js';
 import { createDatabase, setDb } from '../db/database.js';
 import { bindPlatform } from '../platform/cloudflare.js';
 import { getAdminPortalAuthStatus } from '../services/adminAuthService.js';
+import { refreshSasthoSchedule } from '../services/sasthoSchedule.js';
 import { provisionInitialSuperAdmin } from '../scripts/provisionSuperAdmin.js';
 
 const APP_PORT = 3000;
@@ -46,9 +47,23 @@ export class HospitalServer extends DurableObject {
     }
   }
 
+  /** Returns the outcome as text: Sastho being away is not an error of this website. */
+  async refreshSchedule() {
+    try {
+      return `Chamber times read for ${(await refreshSasthoSchedule({ apiUrl: this.env.SASTHO_API_URL })).length} doctors.`;
+    } catch (err) {
+      return `Chamber times not read: ${err.message}`;
+    }
+  }
+
   fetch(request) {
     return handleAsNodeRequest(APP_PORT, request);
   }
+}
+
+function hospitalServer(env) {
+  // The location applies only when the object is first created
+  return env.HOSPITAL.get(env.HOSPITAL.idFromName('main'), { locationHint: 'apac' });
 }
 
 async function serveUpload(request, env, url) {
@@ -96,9 +111,10 @@ export default {
     headers.set('X-Forwarded-Proto', url.protocol.slice(0, -1));
     headers.delete('X-Forwarded-Host');
 
-    const id = env.HOSPITAL.idFromName('main');
-    // Applies only when the object is first created
-    const server = env.HOSPITAL.get(id, { locationHint: 'apac' });
-    return server.fetch(new Request(request, { headers }));
+    return hospitalServer(env).fetch(new Request(request, { headers }));
+  },
+
+  async scheduled(controller, env) {
+    console.log(await hospitalServer(env).refreshSchedule());
   },
 };

@@ -451,6 +451,10 @@ export default function AdminDoctorsPanel({ doctors = [], onRefresh, onNotify })
           {/* Weekly Chamber Days */}
           <div className="admin-field">
             <span>Weekly Chamber Days (Sat – Fri)</span>
+            <small>
+              Doctors who are in Sastho show their chamber days and hours from Sastho on the website. What you enter here
+              is shown only for doctors who are not in Sastho.
+            </small>
             <div className="admin-day-toggle-row">
               {WEEK_DAYS.map((day) => {
                 const active = (currentForm.chamberDays || []).includes(day);

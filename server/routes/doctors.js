@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { readCollections } from '../store/jsonStore.js';
+import { applySasthoSchedule } from '../services/sasthoSchedule.js';
+import { readCollections, readSasthoSchedule } from '../store/jsonStore.js';
 import { sortOrderedItems } from '../utils/cmsLogic.js';
 
 const router = Router();
@@ -8,7 +9,7 @@ router.get('/', async (req, res) => {
   try {
     const { search = '', specialty = '', day = '', featured } = req.query;
     const db = await readCollections('doctors');
-    let results = sortOrderedItems(db.doctors);
+    let results = applySasthoSchedule(sortOrderedItems(db.doctors), await readSasthoSchedule());
 
     if (featured === 'true') {
       results = results.filter((doc) => doc.featured);
@@ -61,7 +62,7 @@ router.get('/:slug', async (req, res) => {
     if (!doctor) {
       return res.status(404).json({ error: 'Doctor not found' });
     }
-    return res.json(doctor);
+    return res.json(applySasthoSchedule([doctor], await readSasthoSchedule())[0]);
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Failed to load doctor' });
   }

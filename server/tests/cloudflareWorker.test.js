@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,11 +27,12 @@ async function freePort() {
   return port;
 }
 
-async function startWorker(stateDir) {
+async function startWorker(stateDir, sasthoUrl) {
   const port = await freePort();
   const vars = {
     SUPER_ADMIN_EMAIL: 'admin@hospital.test',
     SUPER_ADMIN_PASSWORD: PASSWORD,
+    SASTHO_API_URL: sasthoUrl,
   };
   const child = spawn(
     process.execPath,
@@ -88,9 +90,20 @@ function createClient(base) {
 
 test('the site runs on Cloudflare Workers and keeps its data', { timeout: 110_000 }, async (t) => {
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'royal-worker-'));
-  let worker = await startWorker(stateDir);
+  const sastho = http.createServer((req, res) => {
+    const date = new URL(req.url, 'http://sastho').searchParams.get('date');
+    const data = date
+      ? { slots: [{ startTime: `${date}T10:00:00.000Z`, endTime: `${date}T14:00:00.000Z` }] }
+      : [{ doctorId: 'h', name: 'Dr. Harun Ur Rashid', chamber: {} }];
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ success: true, data }));
+  });
+  await new Promise((resolve) => sastho.listen(0, '127.0.0.1', resolve));
+  const sasthoUrl = `http://127.0.0.1:${sastho.address().port}`;
+  let worker = await startWorker(stateDir, sasthoUrl);
   t.after(async () => {
     await worker.stop();
+    sastho.close();
     fs.rmSync(stateDir, { recursive: true, force: true });
   });
 
@@ -121,6 +134,14 @@ test('the site runs on Cloudflare Workers and keeps its data', { timeout: 110_00
     assert.equal((await visitor('GET', '/api/doctors')).status, 200);
     assert.equal((await visitor('GET', '/api/nothing')).status, 404);
     assert.equal((await visitor('GET', '/api/admin/users')).status, 401);
+  });
+
+  await t.test('reads chamber times from Sastho on a schedule', async () => {
+    const run = await fetch(`${worker.base}/cdn-cgi/handler/scheduled`);
+    assert.equal(run.status, 200, worker.logs());
+    const doctor = await (await fetch(`${worker.base}/api/doctors/dr-harun-ur-rashid`)).json();
+    assert.equal(doctor.chamberHours, '4:00 PM – 8:00 PM', worker.logs());
+    assert.equal(doctor.chamberDays.length, 7);
   });
 
   await t.test('books an appointment with a patient account', async () => {
@@ -227,7 +248,7 @@ test('the site runs on Cloudflare Workers and keeps its data', { timeout: 110_00
 
   await t.test('data is still there after a restart', async () => {
     await worker.stop();
-    worker = await startWorker(stateDir);
+    worker = await startWorker(stateDir, sasthoUrl);
 
     const admin = createClient(worker.base);
     const login = await admin('POST', '/api/admin/auth/login', {

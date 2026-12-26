@@ -78,6 +78,16 @@ export function formatChamberSummaryLocalized(days = [], lang = 'en') {
   return ordered.map((d) => DAY_MAP_BN[d] || d).join(', ');
 }
 
+/** Chamber hours in one line. Days are named only when their hours differ. */
+export function formatChamberHours(doctor, lang = 'en') {
+  const times = doctor?.chamberTimes;
+  if (!times || times.length < 2) return doctor?.chamberHours || '';
+  return times
+    .filter(({ hours }) => hours)
+    .map(({ days, hours }) => `${days.map((day) => localizeDay(day, lang)).join(', ')}: ${hours}`)
+    .join(' · ');
+}
+
 const SPECIALTY_MAP_BN = {
   pediatrics: {
     name: 'শিশু ডিপার্টমেন্ট (Pediatrics)',

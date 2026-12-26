@@ -9,6 +9,7 @@ import {
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { useSiteContent, pickSiteText } from '../context/SiteContentContext.jsx';
 import {
+  formatChamberHours,
   formatChamberSummaryLocalized,
   localizeDay,
   localizeSpecialtyName,
@@ -60,6 +61,7 @@ export default function DoctorProfilePage() {
   const activeDays = normalizeChamberDays(doctor.chamberDays);
   const activeSet = new Set(activeDays);
   const chamberSummary = formatChamberSummaryLocalized(activeDays, lang);
+  const chamberHours = formatChamberHours(doctor, lang);
   const initials = getDoctorInitials(doctor.name);
   const phone = content.contactPage?.phoneAppointments || '+880 1780-800071';
   const telHref = `tel:${phone.replace(/[^+\d]/g, '') || '+8801780800071'}`;
@@ -127,8 +129,8 @@ export default function DoctorProfilePage() {
                     {L("Doctor's Chamber Time", 'ডাক্তারের চেম্বারের সময়')}: {chamberSummary}
                   </span>
                 </span>
-                {doctor.chamberHours && (
-                  <span className="doctor-chamber-hours tabular-nums">{doctor.chamberHours}</span>
+                {chamberHours && (
+                  <span className="doctor-chamber-hours tabular-nums">{chamberHours}</span>
                 )}
               </div>
               <div className="doctor-week-grid" role="list" aria-label={L('Weekly chamber schedule', 'সাপ্তাহিক চেম্বারের সময়সূচি')}>

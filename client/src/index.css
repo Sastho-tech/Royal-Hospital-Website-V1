@@ -5467,134 +5467,15 @@ html[lang='bn'] .admin-kv-list dt {
 .hospital-location-map-pane {
   position: relative;
   min-height: 410px;
-  background: #dcf8e6;
+  background: #e8eef3;
 }
 
-.hospital-location-leaflet {
+.hospital-location-map {
+  display: block;
   width: 100%;
   height: 100%;
   min-height: 410px;
-  z-index: 1;
-}
-
-.hospital-location-leaflet .leaflet-control-attribution {
-  background: rgba(255, 255, 255, 0.88) !important;
-  backdrop-filter: blur(6px);
-  font-size: 10.5px;
-  color: #475569;
-  padding: 2px 8px;
-  border-top-left-radius: 6px;
-}
-
-.royal-map-divicon {
-  background: transparent !important;
-  border: none !important;
-}
-
-.royal-map-marker {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  pointer-events: auto;
-}
-
-.royal-map-pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px 6px 7px;
-  border-radius: 999px;
-  background: #0079b8;
-  border: 2px solid #9e1b63;
-  color: #ffffff;
-  box-shadow: 0 10px 22px -6px rgba(9, 29, 50, 0.35);
-  white-space: nowrap;
-}
-
-.royal-map-pill-icon {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.royal-map-pill-text {
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-
-.royal-map-pill-diamond {
-  position: absolute;
-  bottom: -6px;
-  left: 50%;
-  width: 9px;
-  height: 9px;
-  background: #9e1b63;
-  transform: translateX(-50%) rotate(45deg);
-}
-
-.royal-map-pin {
-  position: relative;
-  margin-top: 6px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.royal-map-pin-pulse {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: rgba(0, 121, 184, 0.32);
-  margin-top: -6px;
-  box-shadow: 0 0 0 4px rgba(0, 121, 184, 0.16);
-}
-
-.hospital-map-controls {
-  position: absolute;
-  left: 16px;
-  bottom: 16px;
-  z-index: 500;
-  display: inline-flex;
-  align-items: center;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(8px);
-  border-radius: 999px;
-  padding: 4px 6px;
-  border: 1px solid rgba(14, 46, 77, 0.1);
-  box-shadow: 0 8px 22px -6px rgba(9, 29, 50, 0.22);
-}
-
-.hospital-map-ctrl-btn {
-  width: 34px;
-  height: 32px;
-  border: none;
-  background: transparent;
-  color: var(--navy-deep);
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease;
-}
-
-.hospital-map-ctrl-btn:hover {
-  background: #e8f3fb;
-  color: #0079b8;
-}
-
-.hospital-map-ctrl-sep {
-  width: 1px;
-  height: 18px;
-  background: rgba(14, 46, 77, 0.12);
+  border: 0;
 }
 
 .hospital-location-info-pane {
@@ -6235,7 +6116,7 @@ html[lang='bn'] .md-body p {
   }
 
   .hospital-location-map-pane,
-  .hospital-location-leaflet {
+  .hospital-location-map {
     min-height: 330px;
   }
 

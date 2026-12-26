@@ -1,21 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { FALLBACK_SITE_CONTENT, pickSiteText, useSiteContent } from '../context/SiteContentContext.jsx';
-
-const DEFAULT_COORDS = [24.5969, 88.8311]; // Taherpur Municipality, Bagmara, Rajshahi
-const DEFAULT_ZOOM = 15;
+import { buildMapEmbedUrl } from '../utils/hospitalMap.js';
 
 const DEFAULT_GOOGLE_MAPS_URL =
   'https://www.google.com/maps/search/?api=1&query=Royal+Ultrasound+%26+Hospital+Taherpur+Bagmara+Rajshahi+Bangladesh';
-
-function escapeHtml(value = '') {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 function getSafeExternalUrl(url, fallback) {
   if (typeof url !== 'string') return fallback;
@@ -27,50 +15,12 @@ function getSafeExternalUrl(url, fallback) {
   }
 }
 
-function buildHospitalMarkerHtml(label) {
-  const safeLabel = escapeHtml(label);
-  return `
-    <div class="royal-map-marker">
-      <div class="royal-map-pill">
-        <span class="royal-map-pill-icon" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-            <rect x="4" y="4" width="16" height="16" rx="2.5" fill="#0079b8" />
-            <rect x="9" y="15" width="6" height="5" rx="0.8" fill="#ffffff" />
-            <rect x="10.8" y="6.2" width="2.4" height="6.2" rx="0.6" fill="#d81b60" />
-            <rect x="8.9" y="8.1" width="6.2" height="2.4" rx="0.6" fill="#d81b60" />
-            <rect x="6.2" y="11.8" width="2.2" height="2.2" rx="0.4" fill="#d7eaf6" />
-            <rect x="15.6" y="11.8" width="2.2" height="2.2" rx="0.4" fill="#d7eaf6" />
-          </svg>
-        </span>
-        <span class="royal-map-pill-text">${safeLabel}</span>
-        <span class="royal-map-pill-diamond" aria-hidden="true"></span>
-      </div>
-      <div class="royal-map-pin" aria-hidden="true">
-        <svg width="36" height="44" viewBox="0 0 36 44" fill="none">
-          <path d="M18 2C9.716 2 3 8.716 3 17C3 27.6 18 42 18 42C18 42 33 27.6 33 17C33 8.716 26.284 2 18 2Z" fill="#0079b8" stroke="#ffffff" stroke-width="2.6"/>
-          <circle cx="18" cy="16.5" r="7.5" fill="#9e1b63" stroke="#ffffff" stroke-width="2.2"/>
-          <circle cx="18" cy="16.5" r="2.6" fill="#ffffff"/>
-        </svg>
-        <span class="royal-map-pin-pulse"></span>
-      </div>
-    </div>
-  `;
-}
-
 export default function HospitalLocationCard({ className = '' }) {
   const { lang, L: t } = useLanguage();
   const { content } = useSiteContent();
-  const mapContainerRef = useRef(null);
-  const mapInstanceRef = useRef(null);
-  const markerRef = useRef(null);
-  const leafletRef = useRef(null);
-  const [mapReady, setMapReady] = useState(false);
 
   const fallbackLoc = FALLBACK_SITE_CONTENT.home.locationBand;
   const loc = content?.home?.locationBand || fallbackLoc;
-
-  const lat = Number.isFinite(Number(loc.latitude)) ? Number(loc.latitude) : DEFAULT_COORDS[0];
-  const lng = Number.isFinite(Number(loc.longitude)) ? Number(loc.longitude) : DEFAULT_COORDS[1];
 
   const phoneAppointments = content?.contactPage?.phoneAppointments || '+880 1780-800071';
   const telHref = `tel:${String(phoneAppointments).replace(/[^+\d]/g, '')}`;
@@ -95,142 +45,18 @@ export default function HospitalLocationCard({ className = '' }) {
   );
   const googleMapsUrl = getSafeExternalUrl(loc.googleMapsUrl, DEFAULT_GOOGLE_MAPS_URL);
 
-  useEffect(() => {
-    const container = mapContainerRef.current;
-    if (!container) return undefined;
-    let removed = false;
-
-    const createMap = async () => {
-      const { default: L } = await import('../utils/hospitalMap.js');
-      if (removed || mapInstanceRef.current) return;
-      leafletRef.current = L;
-      const map = L.map(container, {
-        center: [lat, lng],
-        zoom: DEFAULT_ZOOM,
-        zoomControl: false,
-        scrollWheelZoom: false,
-        attributionControl: true,
-      });
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: 'Map data © OpenStreetMap',
-      }).addTo(map);
-      mapInstanceRef.current = map;
-      setMapReady(true);
-    };
-
-    // The map is far down most pages: download it only when a visitor gets close
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        observer.disconnect();
-        createMap().catch(() => {}); // The address and the Google Maps link still work
-      },
-      { rootMargin: '400px' }
-    );
-    observer.observe(container);
-
-    return () => {
-      removed = true;
-      observer.disconnect();
-      mapInstanceRef.current?.remove();
-      mapInstanceRef.current = null;
-      markerRef.current = null;
-      setMapReady(false);
-    };
-  }, []);
-
-  // Keep the marker's label and position in step with website edits and the language
-  useEffect(() => {
-    const L = leafletRef.current;
-    const map = mapInstanceRef.current;
-    if (!mapReady || !map) return;
-    if (!markerRef.current) markerRef.current = L.marker([lat, lng], { interactive: true });
-    markerRef.current.setLatLng([lat, lng]).setIcon(
-      L.divIcon({
-        className: 'royal-map-divicon',
-        html: buildHospitalMarkerHtml(hospitalTitle),
-        iconSize: [270, 108],
-        iconAnchor: [135, 102],
-      })
-    );
-    markerRef.current.addTo(map);
-    map.setView([lat, lng], DEFAULT_ZOOM, { animate: false });
-  }, [mapReady, hospitalTitle, lat, lng]);
-
-  const handleZoomIn = () => {
-    mapInstanceRef.current?.zoomIn();
-  };
-
-  const handleZoomOut = () => {
-    mapInstanceRef.current?.zoomOut();
-  };
-
-  const handleRecenter = () => {
-    mapInstanceRef.current?.setView([lat, lng], DEFAULT_ZOOM, { animate: true });
-  };
-
   return (
     <div className={`hospital-location-card ${className}`.trim()}>
-      {/* Left Interactive Leaflet Map Pane */}
+      {/* Left: the hospital's own listing on Google Maps */}
       <div className="hospital-location-map-pane">
-        <div
-          ref={mapContainerRef}
-          className="hospital-location-leaflet"
-          role="region"
-          aria-label={t(
-            'Interactive map showing Royal Ultrasound & Hospital in Taherpur, Bagmara, Rajshahi',
-            'রয়্যাল আল্ট্রাসাউন্ড এন্ড হসপিটাল, তাহেরপুর, বাগমারা, রাজশাহী-র ম্যাপ'
-          )}
+        <iframe
+          className="hospital-location-map"
+          src={buildMapEmbedUrl(loc, lang)}
+          title={t('Royal Ultrasound & Hospital on Google Maps', 'Google Map-এ রয়্যাল আল্ট্রাসাউন্ড এন্ড হসপিটাল')}
+          loading="lazy"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allowFullScreen
         />
-
-        {/* Bottom-left Floating Zoom & Recenter Pill Controls */}
-        <div
-          className="hospital-map-controls"
-          role="group"
-          aria-label={t('Map zoom and recenter controls', 'ম্যাপ জুম ও রিসেন্টার কন্ট্রোল')}
-        >
-          <button
-            type="button"
-            className="hospital-map-ctrl-btn"
-            onClick={handleZoomIn}
-            aria-label={t('Zoom in', 'জুম ইন')}
-            title={t('Zoom in', 'জুম ইন')}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-          </button>
-          <span className="hospital-map-ctrl-sep" aria-hidden="true" />
-          <button
-            type="button"
-            className="hospital-map-ctrl-btn"
-            onClick={handleZoomOut}
-            aria-label={t('Zoom out', 'জুম আউট')}
-            title={t('Zoom out', 'জুম আউট')}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-          </button>
-          <span className="hospital-map-ctrl-sep" aria-hidden="true" />
-          <button
-            type="button"
-            className="hospital-map-ctrl-btn"
-            onClick={handleRecenter}
-            aria-label={t('Center map on hospital', 'হাসপাতালের অবস্থানে ম্যাপ রিসেন্টার করুন')}
-            title={t('Center map on hospital', 'হাসপাতালের অবস্থানে ম্যাপ রিসেন্টার করুন')}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="3.2" />
-              <line x1="12" y1="2.5" x2="12" y2="6" />
-              <line x1="12" y1="18" x2="12" y2="21.5" />
-              <line x1="2.5" y1="12" x2="6" y2="12" />
-              <line x1="18" y1="12" x2="21.5" y2="12" />
-            </svg>
-          </button>
-        </div>
       </div>
 
       {/* Right Brand Location Info Pane */}

@@ -651,9 +651,9 @@ export default function AdminSiteContentPanel({ siteContent, onRefresh, onNotify
                   <span>Map Pin Latitude</span>
                   <input
                     type="number"
-                    step="0.0001"
+                    step="any"
                     className="input tabular-nums"
-                    value={draft.home.locationBand.latitude ?? 24.5396}
+                    value={draft.home.locationBand.latitude ?? 24.5156353}
                     onChange={(e) => setField(['home', 'locationBand', 'latitude'], Number(e.target.value))}
                   />
                 </label>
@@ -661,9 +661,9 @@ export default function AdminSiteContentPanel({ siteContent, onRefresh, onNotify
                   <span>Map Pin Longitude</span>
                   <input
                     type="number"
-                    step="0.0001"
+                    step="any"
                     className="input tabular-nums"
-                    value={draft.home.locationBand.longitude ?? 88.8594}
+                    value={draft.home.locationBand.longitude ?? 88.8475639}
                     onChange={(e) => setField(['home', 'locationBand', 'longitude'], Number(e.target.value))}
                   />
                 </label>

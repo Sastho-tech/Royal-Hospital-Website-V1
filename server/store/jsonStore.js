@@ -71,6 +71,12 @@ export async function readDb() {
     mutated = true;
   } else {
     parsed.siteContent = mergeSiteContent(DEFAULT_SITE_CONTENT, parsed.siteContent);
+    // Earlier versions came with a map position about 9 km from the hospital
+    const place = parsed.siteContent.home.locationBand;
+    if (place.latitude === 24.5969 && place.longitude === 88.8311) {
+      place.latitude = DEFAULT_SITE_CONTENT.home.locationBand.latitude;
+      place.longitude = DEFAULT_SITE_CONTENT.home.locationBand.longitude;
+    }
   }
 
   if (mutated) {

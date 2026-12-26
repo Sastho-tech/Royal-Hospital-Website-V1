@@ -206,8 +206,8 @@ export const FALLBACK_SITE_CONTENT = {
         'খন্দকার মসজিদের দক্ষিণে, নার্সারির পাশে, তাহেরপুর পৌরসভা, বাগমারা, রাজশাহী, বাংলাদেশ।',
       googleMapsUrl:
         'https://www.google.com/maps/search/?api=1&query=Royal+Ultrasound+%26+Hospital+Taherpur+Bagmara+Rajshahi+Bangladesh',
-      latitude: 24.5969,
-      longitude: 88.8311,
+      latitude: 24.5156353,
+      longitude: 88.8475639,
     },
   },
   servicesPage: {

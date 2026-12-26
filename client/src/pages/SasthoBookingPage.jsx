@@ -10,7 +10,8 @@ import { hospitalToday } from '../utils/hospitalDate.js';
 import { formatChamberSummaryLocalized } from '../utils/i18n.js';
 import {
   describeSasthoError,
-  findByDoctorName,
+  findSasthoDoctor,
+  findWebsiteDoctor,
   formatDhakaTime,
   freeSessions,
   normalizePhone,
@@ -65,7 +66,7 @@ export default function SasthoBookingPage({ initialOptions }) {
   const lastDate = otpRequired ? undefined : hospitalToday(Date.now() + 7 * DAY_MS);
   const doctor = doctors?.find((item) => item.doctorId === doctorId);
   const session = sessions?.find((item) => item.slotId === slotId);
-  const websiteDoctor = doctor && findByDoctorName(websiteDoctors, doctor.name);
+  const websiteDoctor = doctor && findWebsiteDoctor(websiteDoctors, doctor);
   const phone = normalizePhone(patient.phone);
   const departments = [...new Set((doctors || []).map((item) => item.departmentName).filter(Boolean))].sort();
   const listedDoctors = (doctors || []).filter((item) => !department || item.departmentName === department);
@@ -83,7 +84,7 @@ export default function SasthoBookingPage({ initialOptions }) {
       setWebsiteDoctors(website.doctors);
       // "Book" links on the website carry the website's own name for the doctor
       const linked = website.doctors.find((item) => item.slug === linkedSlug);
-      const match = linked && findByDoctorName(bookable, linked.name);
+      const match = linked && findSasthoDoctor(bookable, linked);
       if (match) setDoctorId(match.doctorId);
     } catch (err) {
       setError(describeSasthoError(err, L));

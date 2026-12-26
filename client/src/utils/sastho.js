@@ -34,6 +34,32 @@ export function findByDoctorName(list, name) {
   return matches.length === 1 ? matches[0] : null;
 }
 
+/** Doctors whose names are spelled differently in Sastho: website slug to Sastho doctorId. */
+const LINKED_DOCTORS = {
+  'dr-md-badrul-alam': 'cmphvao6p01qz0jpp3fb7slgq', // Asstt. Prof. DR. MD BODRUL ALAM
+  'dr-imran-hossain-malitha': 'cmphvao6p01r10jpp8fist0rc', // Dr. Imran Hossen Malitha
+  'dr-md-shawkat-sharif': 'cmphvao6p01qx0jpp56eudtc8', // Asstt. Prof. Dr. Md. Shaukat Sharif
+  'dr-md-mosidul-haque': 'cmphvao6p01qv0jppdoezyw75', // Dr. Md Moshidul Hoque
+  'dr-md-muzakkir-rahman-piyas': 'cmphvdo6501rd0jpp70j5thak', // Dr. Muzakkir Rahman (Pias)
+  'dr-md-tahidul-islam-roni': 'cmphvdo6501rb0jpp4xpa55sk', // Dr. Tahidul Islam Rony
+  'dr-sheikh-md-ruhul-amin': 'cmphvdo6501r90jppnitmz3tw', // DR. S M RUHUL AMIN
+};
+
+export function findSasthoDoctor(sasthoDoctors, websiteDoctor) {
+  const linkedId = LINKED_DOCTORS[websiteDoctor.slug];
+  return (
+    sasthoDoctors.find((item) => item.doctorId === linkedId) ||
+    findByDoctorName(sasthoDoctors, websiteDoctor.name)
+  );
+}
+
+export function findWebsiteDoctor(websiteDoctors, sasthoDoctor) {
+  return (
+    websiteDoctors.find((item) => LINKED_DOCTORS[item.slug] === sasthoDoctor.doctorId) ||
+    findByDoctorName(websiteDoctors, sasthoDoctor.name)
+  );
+}
+
 /** Sessions that still have a free serial, each with its free times. */
 export function freeSessions(slots) {
   return (slots || [])

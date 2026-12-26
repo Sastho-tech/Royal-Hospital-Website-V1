@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api.js';
+import { sasthoApi } from '../../sasthoApi.js';
+import { findSasthoDoctor } from '../../utils/sastho.js';
 import AdminImageField from './AdminImageField.jsx';
 
 const WEEK_DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
@@ -22,7 +24,74 @@ function hydrateDoctorForm(doc) {
     qualificationsBn: doc.qualificationsBn || '',
     bioBn: doc.bioBn || '',
     scheduleNoticeBn: doc.scheduleNoticeBn || '',
+    sasthoDoctorId: doc.sasthoDoctorId || '',
   };
+}
+
+const sasthoLabel = (doctor) => [doctor.name.trim(), doctor.designation].filter(Boolean).join(' · ');
+
+/** Chooses which doctor in Sastho this profile belongs to. */
+function SasthoLinkField({ doctor, onChange }) {
+  const [list, setList] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    sasthoApi
+      .getDoctors()
+      .then((doctors) => setList([...doctors].sort((a, b) => a.name.trim().localeCompare(b.name.trim()))))
+      .catch(() => setFailed(true));
+  }, []);
+
+  const bookable = (list || []).filter((item) => item.chamber);
+  const others = (list || []).filter((item) => !item.chamber);
+  const automatic = list && findSasthoDoctor(bookable, { ...doctor, sasthoDoctorId: '' });
+  const linked = list && ((!doctor.sasthoDoctorId && automatic) || findSasthoDoctor(list, doctor));
+
+  let note = 'Loading doctors from Sastho...';
+  if (failed) note = 'Sastho did not answer. The current link stays as it is. Reload the page to try again.';
+  else if (list && !linked) {
+    note = doctor.sasthoDoctorId
+      ? 'The chosen doctor is no longer in Sastho. Choose again.'
+      : 'Not linked: no doctor in Sastho has this name. Choose one from the list, or add the doctor to Sastho first.';
+  } else if (linked && !linked.chamber) {
+    note = `Linked to ${linked.name.trim()}, but this doctor has no chamber in Sastho. Online booking starts when a chamber is added there.`;
+  } else if (linked) {
+    note = `Linked to ${linked.name.trim()}. Chamber times and online booking come from Sastho, up to 20 minutes after a change.`;
+  }
+
+  return (
+    <label className="admin-field">
+      <span>Doctor in Sastho</span>
+      <select
+        className="input"
+        value={doctor.sasthoDoctorId || ''}
+        disabled={!list}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">
+          {automatic ? `Automatic: ${automatic.name.trim()}` : 'Automatic: by name'}
+        </option>
+        {doctor.sasthoDoctorId && !list?.some((item) => item.doctorId === doctor.sasthoDoctorId) && (
+          <option value={doctor.sasthoDoctorId}>Current link</option>
+        )}
+        <optgroup label="With a chamber">
+          {bookable.map((item) => (
+            <option key={item.doctorId} value={item.doctorId}>
+              {sasthoLabel(item)}
+            </option>
+          ))}
+        </optgroup>
+        <optgroup label="Without a chamber (no online booking)">
+          {others.map((item) => (
+            <option key={item.doctorId} value={item.doctorId}>
+              {sasthoLabel(item)}
+            </option>
+          ))}
+        </optgroup>
+      </select>
+      <small role="status">{note}</small>
+    </label>
+  );
 }
 
 export default function AdminDoctorsPanel({ doctors = [], onRefresh, onNotify }) {
@@ -348,6 +417,11 @@ export default function AdminDoctorsPanel({ doctors = [], onRefresh, onNotify })
             </div>
           </div>
 
+          <SasthoLinkField
+            doctor={currentForm}
+            onChange={(sasthoDoctorId) => setForm({ ...currentForm, sasthoDoctorId })}
+          />
+
           <div className="admin-form-grid-2">
             <label className="admin-field">
               <span>Doctor Full Name *</span>
@@ -452,8 +526,8 @@ export default function AdminDoctorsPanel({ doctors = [], onRefresh, onNotify })
           <div className="admin-field">
             <span>Weekly Chamber Days (Sat – Fri)</span>
             <small>
-              Doctors who are in Sastho show their chamber days and hours from Sastho on the website. What you enter here
-              is shown only for doctors who are not in Sastho.
+              Doctors who are linked to Sastho show their chamber days and hours from Sastho on the website. What you enter here
+              is shown only for doctors without a chamber in Sastho.
             </small>
             <div className="admin-day-toggle-row">
               {WEEK_DAYS.map((day) => {

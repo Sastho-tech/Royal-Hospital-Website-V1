@@ -34,7 +34,7 @@ export function findByDoctorName(list, name) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-/** Doctors whose names are spelled differently in Sastho: website slug to Sastho doctorId. */
+/** Links made before the admin portal had a field for them: website slug to Sastho doctorId. */
 const LINKED_DOCTORS = {
   'dr-md-badrul-alam': 'cmphvao6p01qz0jpp3fb7slgq', // Asstt. Prof. DR. MD BODRUL ALAM
   'dr-imran-hossain-malitha': 'cmphvao6p01r10jpp8fist0rc', // Dr. Imran Hossen Malitha
@@ -45,18 +45,26 @@ const LINKED_DOCTORS = {
   'dr-sheikh-md-ruhul-amin': 'cmphvdo6501r90jppnitmz3tw', // DR. S M RUHUL AMIN
 };
 
+/** The link chosen in the admin portal comes first. Without one, the name decides. */
+function linkedId(websiteDoctor) {
+  return websiteDoctor.sasthoDoctorId || LINKED_DOCTORS[websiteDoctor.slug] || '';
+}
+
 export function findSasthoDoctor(sasthoDoctors, websiteDoctor) {
-  const linkedId = LINKED_DOCTORS[websiteDoctor.slug];
+  // A chosen doctor who is gone must not turn into somebody with a similar name
+  if (websiteDoctor.sasthoDoctorId) {
+    return sasthoDoctors.find((item) => item.doctorId === websiteDoctor.sasthoDoctorId) || null;
+  }
   return (
-    sasthoDoctors.find((item) => item.doctorId === linkedId) ||
+    sasthoDoctors.find((item) => item.doctorId === linkedId(websiteDoctor)) ||
     findByDoctorName(sasthoDoctors, websiteDoctor.name)
   );
 }
 
 export function findWebsiteDoctor(websiteDoctors, sasthoDoctor) {
   return (
-    websiteDoctors.find((item) => LINKED_DOCTORS[item.slug] === sasthoDoctor.doctorId) ||
-    findByDoctorName(websiteDoctors, sasthoDoctor.name)
+    websiteDoctors.find((item) => linkedId(item) === sasthoDoctor.doctorId) ||
+    findByDoctorName(websiteDoctors.filter((item) => !item.sasthoDoctorId), sasthoDoctor.name)
   );
 }
 

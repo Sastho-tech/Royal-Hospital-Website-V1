@@ -30,6 +30,15 @@ test('doctors with another spelling in Sastho are linked both ways', () => {
   assert.equal(findSasthoDoctor([], website[0]), null);
 });
 
+test('the link chosen in the admin portal decides', () => {
+  const sastho = [{ doctorId: 'a', name: 'Rahim Uddin' }, { doctorId: 'b', name: 'R. Uddin' }];
+  const chosen = { slug: 'x', name: 'Dr. Rahim Uddin', sasthoDoctorId: 'b' };
+  assert.equal(findSasthoDoctor(sastho, chosen), sastho[1]);
+  assert.equal(findWebsiteDoctor([chosen], sastho[1]), chosen);
+  assert.equal(findWebsiteDoctor([chosen], sastho[0]), null);
+  assert.equal(findSasthoDoctor([sastho[0]], chosen), null);
+});
+
 test('serials are listed in order, without past ones, and grouped by hour', () => {
   const at = (clock) => `2026-11-13T${clock}:00.000Z`;
   const serials = daySerials(

@@ -130,7 +130,7 @@ export default function DoctorProfilePage() {
                   </span>
                 </span>
                 {chamberHours && (
-                  <span className="doctor-chamber-hours tabular-nums">{chamberHours}</span>
+                  <span className="doctor-chamber-hours tabular-nums" style={{ whiteSpace: 'pre-line' }}>{chamberHours}</span>
                 )}
               </div>
               <div className="doctor-week-grid" role="list" aria-label={L('Weekly chamber schedule', 'সাপ্তাহিক চেম্বারের সময়সূচি')}>

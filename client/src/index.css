@@ -2560,6 +2560,7 @@ html[lang='bn'] .admin-kv-list dt {
 
 .doctor-schedule-row span {
   min-width: 0;
+  white-space: pre-line;
   overflow-wrap: break-word;
 }
 

@@ -364,6 +364,7 @@ router.post('/doctors', requirePermission('doctors.create'), async (req, res) =>
       ...(typeof body.scheduleNoticeBn === 'string' && body.scheduleNoticeBn.trim()
         ? { scheduleNoticeBn: body.scheduleNoticeBn.trim() }
         : {}),
+      sasthoDoctorId: String(body.sasthoDoctorId || '').trim().slice(0, 100),
       ...scheduleFields,
     };
 
@@ -461,6 +462,10 @@ router.put(
           body.portrait !== undefined
             ? sanitizeImageUrl(body.portrait, '') || null
             : existing.portrait,
+        sasthoDoctorId:
+          typeof body.sasthoDoctorId === 'string'
+            ? body.sasthoDoctorId.trim().slice(0, 100)
+            : existing.sasthoDoctorId || '',
         ...scheduleFields,
       };
 

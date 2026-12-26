@@ -78,14 +78,14 @@ export function formatChamberSummaryLocalized(days = [], lang = 'en') {
   return ordered.map((d) => DAY_MAP_BN[d] || d).join(', ');
 }
 
-/** Chamber hours in one line. Days are named only when their hours differ. */
+/** Chamber hours. When the days differ, each has its own line with the names of the days. */
 export function formatChamberHours(doctor, lang = 'en') {
   const times = doctor?.chamberTimes;
   if (!times || times.length < 2) return doctor?.chamberHours || '';
   return times
     .filter(({ hours }) => hours)
-    .map(({ days, hours }) => `${days.map((day) => localizeDay(day, lang)).join(', ')}: ${hours}`)
-    .join(' · ');
+    .map(({ days, hours }) => `${days.map((day) => localizeDay(day, lang)).join(', ')}: ${hours.replaceAll(':00', '')}`)
+    .join('\n');
 }
 
 const SPECIALTY_MAP_BN = {

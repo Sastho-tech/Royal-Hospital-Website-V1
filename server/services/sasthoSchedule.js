@@ -50,10 +50,12 @@ export async function refreshSasthoSchedule({ apiUrl = DEFAULT_API_URL, now = Da
   const { doctors } = await readDb();
   const known = await readSasthoSchedule();
   const linked = doctors
-    .map(({ slug, name }) => ({ slug, id: findSasthoDoctor(sasthoDoctors, { slug, name })?.doctorId }))
+    .map((doctor) => ({ slug: doctor.slug, id: findSasthoDoctor(sasthoDoctors, doctor)?.doctorId }))
     .filter((doctor) => doctor.id);
+  // A new or changed link has not been checked yet, so it goes first
+  const checkedAt = ({ slug, id }) => (known[slug]?.id === id && known[slug].checkedAt) || 0;
   const due = [...linked]
-    .sort((a, b) => (known[a.slug]?.checkedAt || 0) - (known[b.slug]?.checkedAt || 0))
+    .sort((a, b) => checkedAt(a) - checkedAt(b))
     .slice(0, DOCTORS_PER_RUN);
 
   // From tomorrow: sessions of today may already be over
@@ -66,6 +68,7 @@ export async function refreshSasthoSchedule({ apiUrl = DEFAULT_API_URL, now = Da
         dates.map((date) => getData(`${apiUrl}/doctors/${encodeURIComponent(id)}/slots?date=${date}`))
       );
       checked[slug] = {
+        id,
         checkedAt: now,
         sessions: answers.flatMap((answer, i) => readSessions(dates[i], answer.slots)),
       };
@@ -79,7 +82,8 @@ export async function refreshSasthoSchedule({ apiUrl = DEFAULT_API_URL, now = Da
   const db = await readDb();
   const all = { ...db.sasthoSchedule, ...checked };
   db.sasthoSchedule = Object.fromEntries(
-    linked.filter(({ slug }) => all[slug]).map(({ slug }) => [slug, all[slug]])
+    // The first times were stored without an id
+    linked.filter(({ slug, id }) => all[slug] && (all[slug].id ?? id) === id).map(({ slug }) => [slug, all[slug]])
   );
   await writeDb(db);
   if (failure) throw failure;

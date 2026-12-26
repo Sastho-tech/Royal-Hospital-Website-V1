@@ -9,7 +9,7 @@ process.env.SITE_DATA_PATH = path.join(directory, 'db.json');
 after(() => fs.rmSync(directory, { recursive: true, force: true }));
 
 const { applySasthoSchedule, refreshSasthoSchedule } = await import('../services/sasthoSchedule.js');
-const { readDb, readSasthoSchedule } = await import('../store/jsonStore.js');
+const { readDb, readSasthoSchedule, writeDb } = await import('../store/jsonStore.js');
 
 const now = Date.parse('2026-12-26T14:00:00Z'); // Saturday
 const slot = (date, start, end) => ({ startTime: `${date}T${start}:00.000Z`, endTime: `${date}T${end}:00.000Z` });
@@ -60,6 +60,16 @@ test('public chamber times follow Sastho', async () => {
   // Without a chamber in Sastho the website's own times stay
   const own = doctors.find((d) => d.slug === 'dr-md-ashik-iqbal');
   assert.deepEqual(shown['dr-md-ashik-iqbal'], own);
+});
+
+test('a link chosen in the admin portal is used and checked first', async () => {
+  const db = await readDb();
+  db.doctors.find((d) => d.slug === 'dr-md-tahidul-islam-roni').sasthoDoctorId = 'h';
+  await writeDb(db);
+  mockSastho((id, date) => [slot(date, '10:00', '14:00')]);
+  const checked = await refreshSasthoSchedule({ now: now + 1 });
+  assert.ok(checked.slice(0, 2).includes('dr-md-tahidul-islam-roni'));
+  assert.equal((await readSasthoSchedule())['dr-md-tahidul-islam-roni'].sessions.length, 7);
 });
 
 test('the last known times stay when Sastho does not answer', async () => {

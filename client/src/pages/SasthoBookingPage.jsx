@@ -20,11 +20,6 @@ import {
 } from '../utils/sastho.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const VISIT_TYPES = [
-  { value: 'FIRST_VISIT', fee: 'newPatientFee', en: 'First visit', bn: 'প্রথমবার' },
-  { value: 'OLD_VISIT', fee: 'oldPatientFee', en: 'Returning patient', bn: 'পুরাতন রোগী' },
-  { value: 'FOLLOW_UP', fee: 'followUpFee', en: 'Follow-up / report', bn: 'ফলোআপ / রিপোর্ট দেখানো' },
-];
 /** crypto.randomUUID is missing on pages opened without https. */
 function createKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -56,7 +51,6 @@ export default function SasthoBookingPage({ initialOptions }) {
   const [slotsVersion, setSlotsVersion] = useState(0);
   // Sastho allows 60 requests a minute, and a visitor may go back and forth between doctors
   const loadedDays = useRef(new Map());
-  const [visitType, setVisitType] = useState('FIRST_VISIT');
 
   const [patient, setPatient] = useState(EMPTY_PATIENT);
   const [token, setToken] = useState('');
@@ -103,7 +97,7 @@ export default function SasthoBookingPage({ initialOptions }) {
   const linkedDoctor = websiteDoctors.find((item) => item.slug === linkedSlug);
   const notOnline = linkedDoctor && doctors && !findSasthoDoctor(doctors, linkedDoctor) ? linkedDoctor : null;
   const phone = normalizePhone(patient.phone);
-  const visit = VISIT_TYPES.find((item) => item.value === visitType);
+
 
   const loadDoctors = useCallback(async () => {
     setError('');
@@ -291,7 +285,6 @@ export default function SasthoBookingPage({ initialOptions }) {
       doctorChamberId: serial.doctorChamberId,
       slotId: serial.slotId,
       appointmentDate: date,
-      visitType,
       selectedTime: serial.time,
       ...(patient.address.trim() ? { address: patient.address.trim() } : {}),
       ...(patient.notes.trim() ? { patientNotes: patient.notes.trim() } : {}),
@@ -424,29 +417,6 @@ export default function SasthoBookingPage({ initialOptions }) {
                     </section>
                   )}
 
-                  <section className="booking-block" aria-labelledby="booking-visit-title">
-                    <h2 id="booking-visit-title" className="booking-title">
-                      {L('Visit type', 'ভিজিটের ধরন')}
-                    </h2>
-                    <div className="booking-visits" role="radiogroup" aria-labelledby="booking-visit-title">
-                      {VISIT_TYPES.map((item) => {
-                        const fee = doctor.chamber[item.fee];
-                        return (
-                          <label key={item.value} className="booking-visit">
-                            <input
-                              type="radio"
-                              name="booking-visit"
-                              className="sr-only"
-                              checked={visitType === item.value}
-                              onChange={() => setVisitType(item.value)}
-                            />
-                            <span>{L(item.en, item.bn)}</span>
-                            {fee > 0 && <strong>৳{fee.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</strong>}
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </section>
                 </>
               )}
 
@@ -605,10 +575,6 @@ export default function SasthoBookingPage({ initialOptions }) {
                 <div>
                   <strong>{L('Date & time:', 'তারিখ ও সময়:')}</strong> {formatHospitalDate(date, lang)}
                   {serial && ` · ${formatDhakaTime(serial.time, lang)}`}
-                </div>
-                <div>
-                  <strong>{L('Visit type:', 'ভিজিটের ধরন:')}</strong> {L(visit.en, visit.bn)}
-                  {doctor?.chamber?.[visit.fee] ? ` · ৳${doctor.chamber[visit.fee]}` : ''}
                 </div>
                 <div>
                   <strong>{L('Patient:', 'রোগী:')}</strong> {patient.name.trim()} ({phone}), {L('Age', 'বয়স')} {patient.age} ·{' '}

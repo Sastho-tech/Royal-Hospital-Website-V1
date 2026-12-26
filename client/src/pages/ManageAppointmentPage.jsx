@@ -9,6 +9,7 @@ import {
   describeSasthoError,
   describeSasthoStatus,
   formatDhakaTime,
+  formatHospitalDate,
   normalizePhone,
 } from '../utils/sastho.js';
 
@@ -174,7 +175,7 @@ export default function ManageAppointmentPage() {
             </div>
             <div className="notice-box">
               <div>
-                <strong>{L('Date & time:', 'তারিখ ও সময়:')}</strong> {sasthoRequest.appointmentDate}
+                <strong>{L('Date & time:', 'তারিখ ও সময়:')}</strong> {formatHospitalDate(sasthoRequest.appointmentDate, lang)}
                 {sasthoRequest.timeOf ? ` · ${formatDhakaTime(sasthoRequest.timeOf, lang)}` : ''}
               </div>
               {sasthoRequest.serialNo && (

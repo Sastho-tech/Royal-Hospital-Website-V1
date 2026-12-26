@@ -2,18 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import BookingHero from '../components/BookingHero.jsx';
+import DoctorPicker from '../components/DoctorPicker.jsx';
+import { DayPicker, TimePicker } from '../components/SlotPicker.jsx';
 import Turnstile from '../components/Turnstile.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { sasthoApi } from '../sasthoApi.js';
-import { normalizeChamberDays } from '../utils/doctorSchedule.js';
 import { hospitalToday } from '../utils/hospitalDate.js';
-import { formatChamberSummaryLocalized } from '../utils/i18n.js';
+import { localizeSpecialtyName } from '../utils/i18n.js';
 import {
+  daySerials,
   describeSasthoError,
   findSasthoDoctor,
   findWebsiteDoctor,
   formatDhakaTime,
-  freeSessions,
+  formatHospitalDate,
   normalizePhone,
 } from '../utils/sastho.js';
 
@@ -29,6 +31,8 @@ function createKey() {
 }
 
 const EMPTY_PATIENT = { name: '', phone: '', age: '', gender: '', address: '', notes: '' };
+const NO_DAYS = {};
+const KEEP_MS = 60_000;
 const CHOOSE_AGAIN = ['SLOT_FULL', 'SLOT_TAKEN', 'SLOT_NOT_FOUND'];
 
 export default function SasthoBookingPage({ initialOptions }) {
@@ -44,13 +48,14 @@ export default function SasthoBookingPage({ initialOptions }) {
 
   const [doctors, setDoctors] = useState(null);
   const [websiteDoctors, setWebsiteDoctors] = useState([]);
-  const [department, setDepartment] = useState('');
   const [doctorId, setDoctorId] = useState('');
-  const [date, setDate] = useState(() => hospitalToday(Date.now() + DAY_MS));
-  const [sessions, setSessions] = useState(null);
+  const [days, setDays] = useState(NO_DAYS);
+  const [date, setDate] = useState('');
+  const [otherDate, setOtherDate] = useState('');
+  const [serialId, setSerialId] = useState('');
   const [slotsVersion, setSlotsVersion] = useState(0);
-  const [slotId, setSlotId] = useState('');
-  const [time, setTime] = useState('');
+  // Sastho allows 60 requests a minute, and a visitor may go back and forth between doctors
+  const loadedDays = useRef(new Map());
   const [visitType, setVisitType] = useState('FIRST_VISIT');
 
   const [patient, setPatient] = useState(EMPTY_PATIENT);
@@ -64,12 +69,40 @@ export default function SasthoBookingPage({ initialOptions }) {
   const today = hospitalToday();
   // Without an SMS code, Sastho accepts dates up to 7 days ahead
   const lastDate = otpRequired ? undefined : hospitalToday(Date.now() + 7 * DAY_MS);
-  const doctor = doctors?.find((item) => item.doctorId === doctorId);
-  const session = sessions?.find((item) => item.slotId === slotId);
-  const websiteDoctor = doctor && findWebsiteDoctor(websiteDoctors, doctor);
+  const week = Array.from({ length: 8 }, (_, i) => hospitalToday(Date.now() + i * DAY_MS));
+  const dates = otherDate && !week.includes(otherDate) ? [...week, otherDate] : week;
+  const doctorCards = doctors?.map((item) => {
+    const website = findWebsiteDoctor(websiteDoctors, item);
+    const name = (lang === 'bn' && website?.nameBn?.trim()) || website?.name || item.name.trim().replace(/\s+/g, ' ');
+    const specialty = website
+      ? (lang === 'bn' && website.specialtyBn?.trim()) || localizeSpecialtyName(website.specialty, lang)
+      : item.designation;
+    return {
+      ...item,
+      name,
+      portrait: website?.portrait,
+      detail: specialty,
+      searchText: [name, item.name, website?.name, specialty, website?.specialty, item.designation]
+        .join(' ')
+        .toLowerCase(),
+    };
+  });
+  // From the department search on the home page: its doctors come first.
+  // Word beginnings match "Gynaecology" with "Gynae & OBS".
+  const department = (searchParams.get('specialty') || '').toLowerCase().match(/\b[a-z]{5}/g) || [];
+  if (department.length > 0) {
+    const fits = (item) => department.some((start) => item.searchText.includes(start));
+    doctorCards?.sort((a, b) => fits(b) - fits(a));
+  }
+  const doctor = doctorCards?.find((item) => item.doctorId === doctorId);
+  const serials = days[date];
+  const serial = serials?.find((item) => item.id === serialId);
+  const daysLoaded = week.every((day) => days[day] !== undefined);
+  const nothingFree = daysLoaded && dates.every((day) => days[day] && !days[day].some((item) => item.free));
+  // A "Book" link of a doctor who takes no online bookings
+  const linkedDoctor = websiteDoctors.find((item) => item.slug === linkedSlug);
+  const notOnline = linkedDoctor && doctors && !findSasthoDoctor(doctors, linkedDoctor) ? linkedDoctor : null;
   const phone = normalizePhone(patient.phone);
-  const departments = [...new Set((doctors || []).map((item) => item.departmentName).filter(Boolean))].sort();
-  const listedDoctors = (doctors || []).filter((item) => !department || item.departmentName === department);
   const visit = VISIT_TYPES.find((item) => item.value === visitType);
 
   const loadDoctors = useCallback(async () => {
@@ -85,7 +118,7 @@ export default function SasthoBookingPage({ initialOptions }) {
       // "Book" links on the website carry the website's own name for the doctor
       const linked = website.doctors.find((item) => item.slug === linkedSlug);
       const match = linked && findSasthoDoctor(bookable, linked);
-      if (match) setDoctorId(match.doctorId);
+      if (linked) setDoctorId(match?.doctorId || '');
     } catch (err) {
       setError(describeSasthoError(err, L));
     }
@@ -97,26 +130,77 @@ export default function SasthoBookingPage({ initialOptions }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedSlug]);
 
+  const shownDoctor = useRef('');
+  shownDoctor.current = doctorId;
+  const shownDate = useRef('');
+  shownDate.current = date;
+
+  const loadDay = useCallback((id, day) => {
+    const key = `${id}|${day}`;
+    const known = loadedDays.current.get(key);
+    if (known && Date.now() - known.at < KEEP_MS) return known.answer;
+    const answer = sasthoApi.getSlots(id, day).then((data) => daySerials(data.slots));
+    loadedDays.current.set(key, { at: Date.now(), answer });
+    answer.catch(() => loadedDays.current.delete(key));
+    return answer;
+  }, []);
+
+  const chooseDay = (day, list) => {
+    setDate(day);
+    setSerialId(list?.find((item) => item.free)?.id || '');
+  };
+
+  // Loads the coming week of the doctor and opens the first day with a free serial
   useEffect(() => {
-    setSessions(null);
-    setSlotId('');
-    setTime('');
-    if (!doctorId || !date) return undefined;
+    setDays(NO_DAYS);
+    setOtherDate('');
+    chooseDay('');
+    if (!doctorId) return undefined;
     let active = true;
-    sasthoApi
-      .getSlots(doctorId, date)
-      .then((data) => {
-        if (!active) return;
-        const free = freeSessions(data.slots);
-        setSessions(free);
-        if (free.length === 1) setSlotId(free[0].slotId);
-      })
-      .catch((err) => active && setError(describeSasthoError(err, L)));
+    let failure = null;
+    Promise.all(
+      week.map((day) =>
+        loadDay(doctorId, day)
+          .catch((err) => {
+            failure = err;
+            return null;
+          })
+          .then((list) => {
+            if (active) setDays((current) => ({ ...current, [day]: list }));
+            return list;
+          })
+      )
+    ).then((lists) => {
+      if (!active) return;
+      const first = lists.findIndex((list) => list?.some((item) => item.free));
+      if (first >= 0) chooseDay(week[first], lists[first]);
+      else if (failure) setError(describeSasthoError(failure, L));
+    });
     return () => {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doctorId, date, slotsVersion]);
+  }, [doctorId, slotsVersion]);
+
+  const pickDay = async (day) => {
+    setError('');
+    chooseDay(day, days[day]);
+    if (days[day]) return;
+    const id = doctorId;
+    try {
+      const list = await loadDay(id, day);
+      if (shownDoctor.current !== id) return;
+      setDays((current) => ({ ...current, [day]: list }));
+      if (shownDate.current === day) chooseDay(day, list);
+    } catch (err) {
+      setError(describeSasthoError(err, L));
+    }
+  };
+
+  const reloadSlots = () => {
+    loadedDays.current.clear();
+    setSlotsVersion((version) => version + 1);
+  };
 
   // Show the top of each new step
   const shownStep = useRef(step);
@@ -133,7 +217,7 @@ export default function SasthoBookingPage({ initialOptions }) {
       setReceipt(null);
       setOtp('');
       setCodeSentTo('');
-      setSlotsVersion((version) => version + 1);
+      reloadSlots();
       setStep(1);
     }
   }, [visitKey]);
@@ -160,14 +244,7 @@ export default function SasthoBookingPage({ initialOptions }) {
 
   const goToPatient = () => {
     if (!doctor) return setError(L('Please choose a doctor.', 'অনুগ্রহ করে একজন ডাক্তার নির্বাচন করুন।'));
-    if (!date || date < today || (lastDate && date > lastDate)) {
-      return setError(
-        lastDate
-          ? L('Please choose a date within the next 7 days.', 'আগামী ৭ দিনের মধ্যে একটি তারিখ নির্বাচন করুন।')
-          : L('Please choose today or a future date.', 'আজকের অথবা পরের কোনো তারিখ নির্বাচন করুন।')
-      );
-    }
-    if (!session) return setError(L('Please choose a chamber time.', 'চেম্বারের সময় নির্বাচন করুন।'));
+    if (!serial) return setError(L('Please choose a day and time.', 'দিন ও সময় নির্বাচন করুন।'));
     setError('');
     return setStep(2);
   };
@@ -211,11 +288,11 @@ export default function SasthoBookingPage({ initialOptions }) {
       ageYear: Number(patient.age),
       gender: patient.gender,
       doctorId,
-      doctorChamberId: session.doctorChamberId,
-      slotId,
+      doctorChamberId: serial.doctorChamberId,
+      slotId: serial.slotId,
       appointmentDate: date,
       visitType,
-      ...(time ? { selectedTime: time } : {}),
+      selectedTime: serial.time,
       ...(patient.address.trim() ? { address: patient.address.trim() } : {}),
       ...(patient.notes.trim() ? { patientNotes: patient.notes.trim() } : {}),
     };
@@ -241,7 +318,7 @@ export default function SasthoBookingPage({ initialOptions }) {
       if (['OTP_EXPIRED', 'OTP_ATTEMPTS_EXCEEDED'].includes(err.code)) setCodeSentTo('');
       if (err.code === 'VERIFICATION_REQUIRED') await refreshOptions();
       if (CHOOSE_AGAIN.includes(err.code)) {
-        setSlotsVersion((version) => version + 1);
+        reloadSlots();
         setStep(1);
       }
     } finally {
@@ -250,11 +327,6 @@ export default function SasthoBookingPage({ initialOptions }) {
     }
   };
 
-  const sessionLabel = (item) =>
-    `${item.slotName} · ${formatDhakaTime(item.startTime, lang)} – ${formatDhakaTime(item.endTime, lang)}`;
-  const timeLabel = time
-    ? formatDhakaTime(time, lang)
-    : L('First free serial', 'প্রথম খালি সিরিয়াল');
   const codeReady = codeSentTo === phone;
   const errorLine = error && (
     <p role="alert" style={{ margin: 0, color: '#b42318', fontSize: 14 }}>
@@ -269,173 +341,158 @@ export default function SasthoBookingPage({ initialOptions }) {
       <section className="section-pad-tight">
         <div className="container" style={{ maxWidth: 860 }}>
           {step === 1 && (
-            <div className="card" style={{ padding: 28, gap: 18 }}>
-              <p className="eyebrow">{L('01. Doctor and time', '০১. ডাক্তার ও সময়')}</p>
-              <h2 style={{ margin: 0, fontSize: 30, color: 'var(--navy-deep)' }}>
-                {L('Who would you like to see?', 'কোন ডাক্তার দেখাতে চান?')}
-              </h2>
+            <div className="card booking-card">
+              <section className="booking-block" aria-labelledby="booking-doctor-title">
+                <h2 id="booking-doctor-title" className="booking-title">
+                  {L('Choose your doctor', 'ডাক্তার নির্বাচন করুন')}
+                </h2>
+                {notOnline && !doctorId && (
+                  <p className="leave-notice" role="status">
+                    {L(
+                      `${notOnline.name} cannot be booked online yet. Call 01780-800071, or choose another doctor.`,
+                      `${notOnline.nameBn?.trim() || notOnline.name}-এর অনলাইন সিরিয়াল এখনো চালু নেই। 01780-800071 নম্বরে কল করুন অথবা অন্য ডাক্তার নির্বাচন করুন।`
+                    )}
+                  </p>
+                )}
+                <DoctorPicker
+                  doctors={doctorCards}
+                  value={doctorId}
+                  onChange={(id) => {
+                    setError('');
+                    setDoctorId(id);
+                  }}
+                />
+              </section>
 
-              <div className="grid-2" style={{ gap: 20 }}>
-                <div className="finder-field">
-                  <label htmlFor="sastho-department">{L('Department', 'ডিপার্টমেন্ট')}</label>
-                  <select
-                    id="sastho-department"
-                    className="select-control"
-                    value={department}
-                    onChange={(event) => {
-                      setDepartment(event.target.value);
-                      if (event.target.value && doctor?.departmentName !== event.target.value) setDoctorId('');
-                    }}
-                  >
-                    <option value="">{L('All departments', 'সব ডিপার্টমেন্ট')}</option>
-                    {departments.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="finder-field">
-                  <label htmlFor="sastho-doctor">{L('Doctor *', 'ডাক্তার *')}</label>
-                  <select
-                    id="sastho-doctor"
-                    className="select-control"
-                    value={doctorId}
-                    disabled={!doctors}
-                    onChange={(event) => setDoctorId(event.target.value)}
-                  >
-                    <option value="">
-                      {doctors
-                        ? L('Select a doctor', 'ডাক্তার নির্বাচন করুন')
-                        : L('Loading doctors...', 'ডাক্তারের তালিকা লোড হচ্ছে...')}
-                    </option>
-                    {listedDoctors.map((item) => (
-                      <option key={item.doctorId} value={item.doctorId}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                  {doctor && (
-                    <span style={{ fontSize: 13, color: 'var(--slate-muted)' }}>
-                      {[doctor.designation, doctor.departmentName].filter(Boolean).join(' · ')}
-                    </span>
-                  )}
-                </div>
-              </div>
+              {doctor && (
+                <>
+                  <section className="booking-block" aria-labelledby="booking-day-title">
+                    <h2 id="booking-day-title" className="booking-title">
+                      {L('Pick a day', 'দিন নির্বাচন করুন')}
+                    </h2>
+                    <DayPicker dates={dates} days={days} value={date} today={today} onChange={pickDay} />
+                    {!lastDate && (
+                      <div className="finder-field">
+                        <label htmlFor="sastho-date">{L('Or a later date', 'অথবা পরের কোনো তারিখ')}</label>
+                        <input
+                          id="sastho-date"
+                          type="date"
+                          className="input-control"
+                          min={today}
+                          value={otherDate}
+                          onChange={(event) => {
+                            const day = event.target.value;
+                            setOtherDate(day);
+                            if (day >= today) pickDay(day);
+                          }}
+                        />
+                      </div>
+                    )}
+                    {nothingFree && (
+                      <p className="leave-notice" role="status">
+                        {L(
+                          'This doctor has no free online serial on these days. Choose another doctor or call 01780-800071.',
+                          'এই দিনগুলোতে এই ডাক্তারের কোনো খালি অনলাইন সিরিয়াল নেই। অন্য ডাক্তার নির্বাচন করুন অথবা 01780-800071 নম্বরে কল করুন।'
+                        )}
+                      </p>
+                    )}
+                  </section>
 
-              <div className="grid-2" style={{ gap: 20 }}>
-                <div className="finder-field">
-                  <label htmlFor="sastho-date">{L('Date *', 'তারিখ *')}</label>
-                  <input
-                    id="sastho-date"
-                    type="date"
-                    className="input-control"
-                    min={today}
-                    max={lastDate}
-                    value={date}
-                    onChange={(event) => setDate(event.target.value)}
-                  />
-                  {websiteDoctor && (
-                    <span style={{ fontSize: 13, color: 'var(--slate-muted)' }}>
-                      {L('Usual chamber days', 'সাধারণত বসেন')}:{' '}
-                      {formatChamberSummaryLocalized(normalizeChamberDays(websiteDoctor.chamberDays), lang)}
-                    </span>
+                  {!nothingFree && (
+                    <section className="booking-block" aria-labelledby="booking-time-title">
+                      <h2 id="booking-time-title" className="booking-title">
+                        {L('Pick a time', 'সময় নির্বাচন করুন')}
+                      </h2>
+                      {serials?.some((item) => item.free) && (
+                        <TimePicker serials={serials} value={serialId} onChange={setSerialId} />
+                      )}
+                      {serials && !serials.some((item) => item.free) && (
+                        <p className="leave-notice" role="status">
+                          {L(
+                            'No free serial on this day. Please choose another date.',
+                            'এই দিনে কোনো খালি সিরিয়াল নেই। অন্য তারিখ নির্বাচন করুন।'
+                          )}
+                        </p>
+                      )}
+                      {!serials && !error && (
+                        <div className="booking-times" role="status" aria-label={L('Loading', 'লোড হচ্ছে')}>
+                          {Array.from({ length: 12 }, (_, i) => (
+                            <span key={i} className="booking-time booking-skeleton" />
+                          ))}
+                        </div>
+                      )}
+                    </section>
                   )}
-                </div>
-                <div className="finder-field">
-                  <label htmlFor="sastho-visit">{L('Visit type', 'ভিজিটের ধরন')}</label>
-                  <select
-                    id="sastho-visit"
-                    className="select-control"
-                    value={visitType}
-                    onChange={(event) => setVisitType(event.target.value)}
-                  >
-                    {VISIT_TYPES.map((item) => {
-                      const fee = doctor?.chamber?.[item.fee];
-                      return (
-                        <option key={item.value} value={item.value}>
-                          {L(item.en, item.bn)}
-                          {fee ? ` · ৳${fee}` : ''}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-              </div>
 
-              {doctor && date && !sessions && !error && (
-                <p role="status" style={{ margin: 0, color: 'var(--slate-muted)' }}>
-                  {L('Loading free serials...', 'খালি সিরিয়াল দেখা হচ্ছে...')}
-                </p>
-              )}
-              {sessions?.length === 0 && (
-                <p className="leave-notice" role="status">
-                  {L(
-                    'No free serial on this day. Please choose another date.',
-                    'এই দিনে কোনো খালি সিরিয়াল নেই। অন্য তারিখ নির্বাচন করুন।'
-                  )}
-                </p>
-              )}
-              {sessions?.length > 0 && (
-                <div className="grid-2" style={{ gap: 20 }}>
-                  <div className="finder-field">
-                    <label htmlFor="sastho-session">{L('Chamber time *', 'চেম্বারের সময় *')}</label>
-                    <select
-                      id="sastho-session"
-                      className="select-control"
-                      value={slotId}
-                      onChange={(event) => {
-                        setSlotId(event.target.value);
-                        setTime('');
-                      }}
-                    >
-                      <option value="">{L('Select a time', 'সময় নির্বাচন করুন')}</option>
-                      {sessions.map((item) => (
-                        <option key={item.slotId} value={item.slotId}>
-                          {sessionLabel(item)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {session && (
-                    <div className="finder-field">
-                      <label htmlFor="sastho-time">{L('Serial', 'সিরিয়াল')}</label>
-                      <select
-                        id="sastho-time"
-                        className="select-control"
-                        value={time}
-                        onChange={(event) => setTime(event.target.value)}
-                      >
-                        <option value="">{L('First free serial', 'প্রথম খালি সিরিয়াল')}</option>
-                        {session.free.map((item) => (
-                          <option key={item.time} value={item.time}>
-                            {formatDhakaTime(item.time, lang)}
-                          </option>
-                        ))}
-                      </select>
+                  <section className="booking-block" aria-labelledby="booking-visit-title">
+                    <h2 id="booking-visit-title" className="booking-title">
+                      {L('Visit type', 'ভিজিটের ধরন')}
+                    </h2>
+                    <div className="booking-visits" role="radiogroup" aria-labelledby="booking-visit-title">
+                      {VISIT_TYPES.map((item) => {
+                        const fee = doctor.chamber[item.fee];
+                        return (
+                          <label key={item.value} className="booking-visit">
+                            <input
+                              type="radio"
+                              name="booking-visit"
+                              className="sr-only"
+                              checked={visitType === item.value}
+                              onChange={() => setVisitType(item.value)}
+                            />
+                            <span>{L(item.en, item.bn)}</span>
+                            {fee > 0 && <strong>৳{fee.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</strong>}
+                          </label>
+                        );
+                      })}
                     </div>
-                  )}
-                </div>
+                  </section>
+                </>
               )}
 
               {errorLine}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-                {!doctors && error && (
-                  <button type="button" className="btn btn-outline" onClick={loadDoctors}>
-                    {L('Try again', 'আবার চেষ্টা করুন')}
-                  </button>
-                )}
-                <button type="button" className="btn btn-primary" onClick={goToPatient}>
-                  <span>{L('Continue to patient details', 'রোগীর তথ্য দিন')}</span>
-                  <span>→</span>
+              {error && (!doctors || doctorId) && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ alignSelf: 'flex-start' }}
+                  onClick={() => {
+                    setError('');
+                    if (doctors) reloadSlots();
+                    else loadDoctors();
+                  }}
+                >
+                  {L('Try again', 'আবার চেষ্টা করুন')}
                 </button>
-              </div>
+              )}
+
+              {doctor && !nothingFree && (
+                <div className="booking-bar">
+                  <p aria-live="polite">
+                    {serial ? (
+                      <>
+                        <strong>
+                          {formatHospitalDate(date, lang, { weekday: 'short', day: 'numeric', month: 'short' })} ·{' '}
+                          {formatDhakaTime(serial.time, lang)}
+                        </strong>
+                        <span>{doctor.name}</span>
+                      </>
+                    ) : (
+                      <span>{L('Choose a day and time', 'দিন ও সময় নির্বাচন করুন')}</span>
+                    )}
+                  </p>
+                  <button type="button" className="btn btn-primary" disabled={!serial} onClick={goToPatient}>
+                    <span>{L('Continue', 'এগিয়ে যান')}</span>
+                    <span>→</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
           {step === 2 && (
             <form
-              className="card"
+              className="card booking-card"
               style={{ padding: 28, gap: 18 }}
               noValidate
               onSubmit={(event) => {
@@ -535,7 +592,7 @@ export default function SasthoBookingPage({ initialOptions }) {
           )}
 
           {step === 3 && (
-            <div className="card" style={{ padding: 28, gap: 18 }}>
+            <div className="card booking-card" style={{ padding: 28, gap: 18 }}>
               <p className="eyebrow">{L('03. Review your request', '০৩. অ্যাপয়েন্টমেন্টের তথ্য যাচাই')}</p>
               <h2 style={{ margin: 0, fontSize: 30 }}>
                 {L('Check your visit details', 'আপনার তথ্যগুলো একবার মিলিয়ে নিন')}
@@ -546,8 +603,8 @@ export default function SasthoBookingPage({ initialOptions }) {
                   <strong>{L('Doctor:', 'ডাক্তার:')}</strong> {doctor?.name}
                 </div>
                 <div>
-                  <strong>{L('Date & time:', 'তারিখ ও সময়:')}</strong> {date} · {session && sessionLabel(session)} ·{' '}
-                  {timeLabel}
+                  <strong>{L('Date & time:', 'তারিখ ও সময়:')}</strong> {formatHospitalDate(date, lang)}
+                  {serial && ` · ${formatDhakaTime(serial.time, lang)}`}
                 </div>
                 <div>
                   <strong>{L('Visit type:', 'ভিজিটের ধরন:')}</strong> {L(visit.en, visit.bn)}
@@ -660,7 +717,7 @@ export default function SasthoBookingPage({ initialOptions }) {
           )}
 
           {step === 4 && receipt && (
-            <div className="card" style={{ padding: 28, gap: 18 }}>
+            <div className="card booking-card" style={{ padding: 28, gap: 18 }}>
               <p className="eyebrow">{L('Request received', 'অ্যাপয়েন্টমেন্ট অনুরোধ গৃহীত হয়েছে')}</p>
               <h2 style={{ margin: 0, fontSize: 32 }}>
                 {L('We’ve received your request.', 'আপনার অ্যাপয়েন্টমেন্ট অনুরোধটি পেয়েছি।')}
@@ -678,7 +735,7 @@ export default function SasthoBookingPage({ initialOptions }) {
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: 16, lineHeight: 1.7, color: 'var(--slate-muted)' }}>
-                {receipt.doctorName} · {receipt.appointmentDate}
+                {doctor?.name || receipt.doctorName} · {formatHospitalDate(receipt.appointmentDate, lang)}
                 {receipt.timeOf ? ` · ${formatDhakaTime(receipt.timeOf, lang)}` : ''}
                 <br />
                 {L(

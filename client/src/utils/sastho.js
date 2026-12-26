@@ -60,20 +60,51 @@ export function findWebsiteDoctor(websiteDoctors, sasthoDoctor) {
   );
 }
 
-/** Sessions that still have a free serial, each with its free times. */
-export function freeSessions(slots) {
+/** All serials of a day in order of time, without the ones that have already passed. */
+export function daySerials(slots, now = Date.now()) {
   return (slots || [])
-    .map((slot) => ({ ...slot, free: (slot.timeSlots || []).filter((time) => time.isAvailable) }))
-    .filter((slot) => slot.free.length > 0);
+    .flatMap((slot) =>
+      (slot.timeSlots || []).map(({ time, isAvailable }) => ({
+        id: `${slot.slotId}|${time}`,
+        time,
+        free: Boolean(isAvailable),
+        slotId: slot.slotId,
+        doctorChamberId: slot.doctorChamberId,
+      }))
+    )
+    .filter((serial) => new Date(serial.time).getTime() > now)
+    .sort((a, b) => new Date(a.time) - new Date(b.time));
 }
 
+/** Bangladesh is a whole number of hours from UTC, so the hours start together. */
+export function groupByHour(serials) {
+  const hours = new Map();
+  for (const serial of serials) {
+    const start = new Date(serial.time);
+    start.setUTCMinutes(0, 0, 0);
+    const key = start.toISOString();
+    if (!hours.has(key)) hours.set(key, { key, start: key, free: 0, serials: [] });
+    const hour = hours.get(key);
+    hour.serials.push(serial);
+    if (serial.free) hour.free += 1;
+  }
+  return [...hours.values()];
+}
+
+const locale = (lang) => (lang === 'bn' ? 'bn-BD' : 'en-US');
+
 /** Clock time at the hospital, whatever the visitor's own time zone is. */
-export function formatDhakaTime(iso, lang = 'en') {
-  return new Date(iso).toLocaleTimeString(lang === 'bn' ? 'bn-BD' : 'en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: 'Asia/Dhaka',
-  });
+export function formatDhakaTime(iso, lang = 'en', parts = { hour: 'numeric', minute: '2-digit' }) {
+  return new Date(iso).toLocaleTimeString(locale(lang), { ...parts, timeZone: 'Asia/Dhaka' });
+}
+
+/** A YYYY-MM-DD date in words, so that day and month cannot be mixed up. */
+export function formatHospitalDate(
+  date,
+  lang = 'en',
+  parts = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
+) {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString(locale(lang), { ...parts, timeZone: 'UTC' });
 }
 
 const ERRORS = {

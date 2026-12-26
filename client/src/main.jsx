@@ -14,7 +14,10 @@ window.addEventListener('vite:preloadError', (event) => {
   if (Date.now() - last < 30_000) return;
   event.preventDefault();
   sessionStorage.setItem('royal_reloaded_at', String(Date.now()));
-  window.location.reload();
+  // The browser may have kept a wrong copy of the file: replace it first
+  const [file] = String(event.payload?.message).match(/https?:\S+\.js/) || [];
+  const refreshed = file ? fetch(file, { cache: 'reload' }).catch(() => {}) : Promise.resolve();
+  refreshed.finally(() => window.location.reload());
 });
 
 ReactDOM.createRoot(document.getElementById('root')).render(

@@ -102,8 +102,20 @@ test('the site runs on Cloudflare Workers and keeps its data', { timeout: 110_00
   await t.test('serves pages and public API data', async () => {
     const page = await fetch(`${worker.base}/doctors`);
     assert.equal(page.status, 200);
-    assert.match(await page.text(), /<div id="root">/);
+    const html = await page.text();
+    assert.match(html, /<div id="root">/);
     assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(page.headers.get('cache-control'), /max-age=0/);
+
+    const [script] = html.match(/\/static\/index-[^"]+\.js/);
+    const file = await fetch(worker.base + script);
+    assert.match(file.headers.get('content-type'), /javascript/);
+    assert.match(file.headers.get('cache-control'), /immutable/);
+    for (const missing of ['/static/gone-abc123.js', '/assets/gone.webp']) {
+      const res = await fetch(worker.base + missing);
+      assert.equal(res.status, 404);
+      assert.equal(res.headers.get('cache-control'), 'no-store');
+    }
 
     const visitor = createClient(worker.base);
     assert.equal((await visitor('GET', '/api/doctors')).status, 200);

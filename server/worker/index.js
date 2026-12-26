@@ -72,10 +72,23 @@ async function serveUpload(request, env, url) {
   return new Response(request.method === 'HEAD' ? null : object.body, { headers });
 }
 
+/**
+ * Pages such as /doctors are not files: the website draws them itself from index.html.
+ * A missing script or photo must stay a 404. While an update is going out it can be missing
+ * for a moment, and browsers would keep index.html in its place for a year.
+ */
+function serveMissingFile(request, env, url) {
+  if (/^\/(static|assets)\//.test(url.pathname)) {
+    return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
+  return env.ASSETS.fetch(new Request(new URL('/', url), request));
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/uploads/')) return serveUpload(request, env, url);
+    if (!url.pathname.startsWith('/api/')) return serveMissingFile(request, env, url);
 
     // Replace client-supplied forwarding headers: rate limits and audit logs rely on them
     const headers = new Headers(request.headers);

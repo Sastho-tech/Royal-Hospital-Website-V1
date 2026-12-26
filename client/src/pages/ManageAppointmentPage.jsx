@@ -1,14 +1,24 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
+import { sasthoApi, sasthoEnabled } from '../sasthoApi.js';
 import { hospitalToday } from '../utils/hospitalDate.js';
 import { localizeAppointmentStatus } from '../utils/i18n.js';
+import {
+  describeSasthoError,
+  describeSasthoStatus,
+  formatDhakaTime,
+  normalizePhone,
+} from '../utils/sastho.js';
 
 export default function ManageAppointmentPage() {
   const { lang, L } = useLanguage();
   const [searchParams] = useSearchParams();
-  const [reference, setReference] = useState(searchParams.get('ref') || '');
+  const location = useLocation();
+  const [reference, setReference] = useState(searchParams.get('ref') || location.state?.code || '');
+  const [phone, setPhone] = useState(location.state?.phone || '');
+  const [sasthoRequest, setSasthoRequest] = useState(null);
   const [appointment, setAppointment] = useState(null);
   const [newDate, setNewDate] = useState('');
   const [newTime, setNewTime] = useState('Morning');
@@ -17,10 +27,28 @@ export default function ManageAppointmentPage() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const lookup = async (refId) => {
+  // The website's own references start with RYL-. Other codes come from Sastho.
+  const isSasthoCode = (code) => sasthoEnabled && Boolean(code.trim()) && !/^RYL-/i.test(code.trim());
+
+  const lookup = async (refId, refPhone = '') => {
     if (!refId.trim()) return;
     setError('');
     setMessage('');
+    setAppointment(null);
+    setSasthoRequest(null);
+    if (isSasthoCode(refId)) {
+      const mobile = normalizePhone(refPhone);
+      if (!mobile) {
+        setError(L('Please enter the mobile number used for the booking.', 'বুকিংয়ে দেওয়া মোবাইল নম্বরটি লিখুন।'));
+        return;
+      }
+      try {
+        setSasthoRequest(await sasthoApi.getStatus(refId.trim().toUpperCase(), mobile));
+      } catch (err) {
+        setError(describeSasthoError(err, L));
+      }
+      return;
+    }
     try {
       const data = await api.getAppointment(refId.trim());
       setAppointment(data);
@@ -35,6 +63,7 @@ export default function ManageAppointmentPage() {
   useEffect(() => {
     const initial = searchParams.get('ref');
     if (initial) lookup(initial);
+    else if (location.state?.code) lookup(location.state.code, location.state.phone);
   }, [searchParams]);
 
   const handleAction = async (action) => {
@@ -90,7 +119,7 @@ export default function ManageAppointmentPage() {
           style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 16 }}
           onSubmit={(e) => {
             e.preventDefault();
-            lookup(reference);
+            lookup(reference, phone);
           }}
         >
           <div className="finder-field">
@@ -104,6 +133,19 @@ export default function ManageAppointmentPage() {
               onChange={(e) => setReference(e.target.value)}
             />
           </div>
+          {isSasthoCode(reference) && (
+            <div className="finder-field">
+              <label htmlFor="ref-phone">{L('Mobile number', 'মোবাইল নম্বর')}</label>
+              <input
+                id="ref-phone"
+                type="tel"
+                className="input-control"
+                placeholder="017XXXXXXXX"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            </div>
+          )}
           <button type="submit" className="btn btn-primary" style={{ minHeight: 49 }}>
             <span>{L('Find request', 'অ্যাপয়েন্টমেন্ট খুঁজুন')}</span>
             <span>↗</span>
@@ -114,6 +156,41 @@ export default function ManageAppointmentPage() {
         {message && (
           <div className="notice-box">
             <strong style={{ color: 'var(--navy)' }}>{message}</strong>
+          </div>
+        )}
+
+        {sasthoRequest && (
+          <div className="card" style={{ padding: 26, gap: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <p className="eyebrow">
+                  {L('Request code', 'রিকোয়েস্ট কোড')} · {sasthoRequest.requestCode}
+                </p>
+                <h2 style={{ margin: '6px 0 0', fontSize: 26 }}>{sasthoRequest.doctorName}</h2>
+              </div>
+              <span className="chip active" style={{ height: 'fit-content' }}>
+                {describeSasthoStatus(sasthoRequest.status, L)}
+              </span>
+            </div>
+            <div className="notice-box">
+              <div>
+                <strong>{L('Date & time:', 'তারিখ ও সময়:')}</strong> {sasthoRequest.appointmentDate}
+                {sasthoRequest.timeOf ? ` · ${formatDhakaTime(sasthoRequest.timeOf, lang)}` : ''}
+              </div>
+              {sasthoRequest.serialNo && (
+                <div>
+                  <strong>{L('Serial number:', 'সিরিয়াল নম্বর:')}</strong> {sasthoRequest.serialNo}
+                </div>
+              )}
+              {sasthoRequest.statusReason && (
+                <div>
+                  <strong>{L('Reason:', 'কারণ:')}</strong> {sasthoRequest.statusReason}
+                </div>
+              )}
+            </div>
+            <p style={{ margin: 0, color: 'var(--slate-muted)' }}>
+              {L('To change or cancel it, call +880 1780-800071.', 'পরিবর্তন বা বাতিল করতে +880 1780-800071 নম্বরে কল করুন।')}
+            </p>
           </div>
         )}
 

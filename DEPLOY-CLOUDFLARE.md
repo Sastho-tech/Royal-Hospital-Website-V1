@@ -110,3 +110,22 @@ the Cloudflare version.
 After adding or replacing a photo in `client/public/assets`, run
 `python3 scripts/optimize-images.py` (needs `pip install pillow`). It makes the small copies
 that phones download. Photos uploaded in the admin portal are shrunk automatically.
+
+## Appointments through Sastho
+
+The booking page can send requests to the hospital's reception software through the Sastho
+Website API. Until it is switched on, and whenever Sastho does not answer or has online
+requests turned off, the page uses the website's own form and the admin portal.
+
+1. Ask the Sasthotech team to activate the hospital's portal, to register the origins
+   `https://royalcarebd.com` and `https://www.royalcarebd.com`, and for the Turnstile site key.
+2. In the Worker's **Settings > Builds**, add these build variables:
+
+   | Name | Value |
+   |---|---|
+   | `VITE_SASTHO_TURNSTILE_SITE_KEY` | The site key (public) |
+   | `VITE_SASTHO_API_URL` | Only for another host. Default: `https://royal.sastho.app/api/v1` |
+
+3. Start a new build. Remove the site key and build again to switch it off.
+
+Requests sent through Sastho appear in Sastho, not in the website's admin portal.

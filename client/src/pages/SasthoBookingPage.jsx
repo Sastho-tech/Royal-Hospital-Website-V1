@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { BookingReceipt, CodeStep, VisitSummary } from '../components/BookingConfirm.jsx';
 import BookingHero from '../components/BookingHero.jsx';
 import DoctorPicker from '../components/DoctorPicker.jsx';
 import { DayPicker, TimePicker } from '../components/SlotPicker.jsx';
@@ -57,6 +58,7 @@ export default function SasthoBookingPage({ initialOptions }) {
   const [checkVersion, setCheckVersion] = useState(0);
   const [otp, setOtp] = useState('');
   const [codeSentTo, setCodeSentTo] = useState('');
+  const [codeSentAt, setCodeSentAt] = useState(0);
   const [receipt, setReceipt] = useState(null);
   const attempt = useRef(null);
 
@@ -263,6 +265,7 @@ export default function SasthoBookingPage({ initialOptions }) {
     try {
       await sasthoApi.sendCode(phone, token);
       setCodeSentTo(phone);
+      setCodeSentAt(Date.now());
       setOtp('');
     } catch (err) {
       setError(describeSasthoError(err, L));
@@ -562,167 +565,123 @@ export default function SasthoBookingPage({ initialOptions }) {
             </form>
           )}
 
-          {step === 3 && (
-            <div className="card booking-card" style={{ padding: 28, gap: 18 }}>
-              <p className="eyebrow">{L('03. Review your request', '০৩. অ্যাপয়েন্টমেন্টের তথ্য যাচাই')}</p>
-              <h2 style={{ margin: 0, fontSize: 30 }}>
-                {L('Check your visit details', 'আপনার তথ্যগুলো একবার মিলিয়ে নিন')}
-              </h2>
+          {step === 3 && doctor && serial && (
+            <div className="card booking-card">
+              <section className="booking-block" aria-labelledby="booking-review-title">
+                <h2 id="booking-review-title" className="booking-title">
+                  {L('Check your appointment', 'অ্যাপয়েন্টমেন্ট মিলিয়ে নিন')}
+                </h2>
+                <VisitSummary doctor={doctor} date={date} time={serial.time} onChange={busy ? undefined : () => setStep(1)} />
+              </section>
 
-              <div className="notice-box" style={{ gap: 12 }}>
-                <div>
-                  <strong>{L('Doctor:', 'ডাক্তার:')}</strong> {doctor?.name}
+              <section className="booking-block" aria-labelledby="booking-patient-title">
+                <div className="booking-heading">
+                  <h2 id="booking-patient-title" className="booking-title">
+                    {L('Patient', 'রোগী')}
+                  </h2>
+                  <button type="button" className="booking-change" disabled={busy} onClick={() => setStep(2)}>
+                    {L('Edit', 'সংশোধন')}
+                  </button>
                 </div>
-                <div>
-                  <strong>{L('Date & time:', 'তারিখ ও সময়:')}</strong> {formatHospitalDate(date, lang)}
-                  {serial && ` · ${formatDhakaTime(serial.time, lang)}`}
-                </div>
-                <div>
-                  <strong>{L('Patient:', 'রোগী:')}</strong> {patient.name.trim()} ({phone}), {L('Age', 'বয়স')} {patient.age} ·{' '}
-                  {patient.gender === 'female' ? L('Female', 'মহিলা') : L('Male', 'পুরুষ')}
-                </div>
-                {patient.address.trim() && (
-                  <div>
-                    <strong>{L('Address:', 'ঠিকানা:')}</strong> {patient.address}
-                  </div>
-                )}
-                {patient.notes.trim() && (
-                  <div>
-                    <strong>{L('Notes:', 'নোট:')}</strong> {patient.notes}
-                  </div>
-                )}
-              </div>
+                <dl className="booking-facts">
+                  {[
+                    [L('Name', 'নাম'), patient.name.trim()],
+                    [L('Mobile number', 'মোবাইল নম্বর'), phone],
+                    [L('Age', 'বয়স'), L(`${patient.age} years`, `${patient.age} বছর`)],
+                    [L('Gender', 'লিঙ্গ'), patient.gender === 'female' ? L('Female', 'মহিলা') : L('Male', 'পুরুষ')],
+                    [L('Address', 'ঠিকানা'), patient.address.trim()],
+                    [L('Reason for visit', 'রোগের বিবরণ'), patient.notes.trim()],
+                  ]
+                    .filter(([, value]) => value)
+                    .map(([label, value]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ))}
+                </dl>
+              </section>
 
-              {otpRequired ? (
-                <p style={{ margin: 0, color: 'var(--slate-muted)' }}>
-                  {codeReady
-                    ? L(
-                        `We sent a 6-digit code to ${phone}. It is valid for 5 minutes.`,
-                        `${phone} নম্বরে ৬ সংখ্যার একটি কোড পাঠানো হয়েছে। কোডটি ৫ মিনিট কার্যকর থাকবে।`
-                      )
-                    : L(
-                        `We will send an SMS code to ${phone} to confirm your number.`,
-                        `আপনার নম্বর নিশ্চিত করতে ${phone} নম্বরে একটি SMS কোড পাঠানো হবে।`
-                      )}
-                </p>
-              ) : (
-                <p style={{ margin: 0, color: 'var(--slate-muted)' }}>
-                  {L(
-                    'The hospital will call you to confirm. The serial is not held until then.',
-                    'হাসপাতাল থেকে কল করে নিশ্চিত করা হবে। তার আগে সিরিয়ালটি আপনার জন্য রাখা থাকবে না।'
-                  )}
-                </p>
-              )}
-
-              {otpRequired && codeReady && (
-                <div className="finder-field">
-                  <label htmlFor="sastho-otp">{L('SMS code *', 'SMS কোড *')}</label>
-                  <input
-                    id="sastho-otp"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    className="input-control"
+              <section className="booking-block booking-verify" aria-labelledby="booking-verify-title">
+                <h2 id="booking-verify-title" className="booking-title">
+                  {otpRequired
+                    ? L('Confirm your mobile number', 'মোবাইল নম্বর নিশ্চিত করুন')
+                    : L('Send your request', 'অনুরোধ পাঠান')}
+                </h2>
+                {otpRequired && codeReady && (
+                  <CodeStep
+                    phone={phone}
+                    sentAt={codeSentAt}
                     value={otp}
-                    onChange={(event) =>
-                      setOtp(
-                        event.target.value
-                          .replace(/[০-৯]/g, (digit) => '০১২৩৪৫৬৭৮৯'.indexOf(digit))
-                          .replace(/\D/g, '')
-                          .slice(0, 6)
-                      )
-                    }
+                    onChange={setOtp}
+                    canResend={Boolean(token) && !busy}
+                    onResend={sendCode}
+                    onChangePhone={() => setStep(2)}
                   />
-                </div>
-              )}
+                )}
+                {otpRequired && !codeReady && (
+                  <p className="booking-hint">
+                    {L(
+                      `We will send a 6-digit SMS code to ${phone}.`,
+                      `${phone} নম্বরে ৬ সংখ্যার একটি SMS কোড পাঠানো হবে।`
+                    )}
+                  </p>
+                )}
+                {!otpRequired && (
+                  <p className="booking-hint">
+                    {L(
+                      `The hospital will call ${phone} to confirm. The serial is not held until then.`,
+                      `${phone} নম্বরে কল করে হাসপাতাল নিশ্চিত করবে। তার আগে সিরিয়ালটি আপনার জন্য রাখা থাকবে না।`
+                    )}
+                  </p>
+                )}
 
-              <Turnstile
-                key={checkVersion}
-                lang={lang}
-                onToken={setToken}
-                onError={() =>
-                  setError(
-                    L(
-                      'The security check could not load. Please reload the page or call the hospital.',
-                      'নিরাপত্তা যাচাই লোড হয়নি। পেজটি রিলোড করুন অথবা হাসপাতালে কল করুন।'
+                <Turnstile
+                  key={checkVersion}
+                  lang={lang}
+                  onToken={setToken}
+                  onError={() =>
+                    setError(
+                      L(
+                        'The security check could not load. Please reload the page or call the hospital.',
+                        'নিরাপত্তা যাচাই লোড হয়নি। পেজটি রিলোড করুন অথবা হাসপাতালে কল করুন।'
+                      )
                     )
-                  )
-                }
-              />
+                  }
+                />
+                {errorLine}
+              </section>
 
-              {errorLine}
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16 }}>
+              <div className="booking-actions">
                 <button type="button" className="btn btn-outline" disabled={busy} onClick={() => setStep(2)}>
-                  {L('← Edit details', '← তথ্য পরিবর্তন করুন')}
+                  {L('← Back', '← পিছনে')}
                 </button>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                  {otpRequired && (
-                    <button
-                      type="button"
-                      className={`btn ${codeReady ? 'btn-outline' : 'btn-primary'}`}
-                      disabled={busy || !token}
-                      onClick={sendCode}
-                    >
-                      {codeReady ? L('Send a new code', 'নতুন কোড পাঠান') : L('Send SMS code', 'SMS কোড পাঠান')}
-                    </button>
-                  )}
-                  {(!otpRequired || codeReady) && (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={busy || (otpRequired ? otp.length !== 6 : !token)}
-                      onClick={submit}
-                    >
-                      {busy
-                        ? L('Submitting...', 'সাবমিট হচ্ছে...')
-                        : L('Submit appointment request', 'অ্যাপয়েন্টমেন্টের অনুরোধ পাঠান')}
-                    </button>
-                  )}
-                </div>
+                {otpRequired && !codeReady ? (
+                  <button type="button" className="btn btn-primary" disabled={busy || !token} onClick={sendCode}>
+                    {busy ? L('Sending...', 'পাঠানো হচ্ছে...') : L('Send SMS code', 'SMS কোড পাঠান')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy || (otpRequired ? otp.length !== 6 : !token)}
+                    onClick={submit}
+                  >
+                    {busy
+                      ? L('Sending...', 'পাঠানো হচ্ছে...')
+                      : L('Send appointment request', 'অ্যাপয়েন্টমেন্টের অনুরোধ পাঠান')}
+                  </button>
+                )}
               </div>
             </div>
           )}
 
           {step === 4 && receipt && (
-            <div className="card booking-card" style={{ padding: 28, gap: 18 }}>
-              <p className="eyebrow">{L('Request received', 'অ্যাপয়েন্টমেন্ট অনুরোধ গৃহীত হয়েছে')}</p>
-              <h2 style={{ margin: 0, fontSize: 32 }}>
-                {L('We’ve received your request.', 'আপনার অ্যাপয়েন্টমেন্ট অনুরোধটি পেয়েছি।')}
-              </h2>
-              <div className="notice-box" style={{ gap: 8 }}>
-                <span>{L('Your request code', 'আপনার রিকোয়েস্ট কোড')}</span>
-                <strong className="tabular-nums" style={{ fontSize: 28, letterSpacing: '0.08em', color: 'var(--navy)' }}>
-                  {receipt.requestCode}
-                </strong>
-                <span>
-                  {L(
-                    'Keep this code. To check the status later, open “View Appointment History” at the bottom of the website and enter this code and your phone number.',
-                    'কোডটি রেখে দিন। পরে অবস্থা জানতে ওয়েবসাইটের নিচে “অ্যাপয়েন্টমেন্টের হিস্টোরি দেখুন” খুলে এই কোড ও মোবাইল নম্বর লিখুন।'
-                  )}
-                </span>
-              </div>
-              <p style={{ margin: 0, fontSize: 16, lineHeight: 1.7, color: 'var(--slate-muted)' }}>
-                {doctor?.name || receipt.doctorName} · {formatHospitalDate(receipt.appointmentDate, lang)}
-                {receipt.timeOf ? ` · ${formatDhakaTime(receipt.timeOf, lang)}` : ''}
-                <br />
-                {L(
-                  `This is not confirmed yet. The hospital will contact ${phone}.`,
-                  `এটি এখনো নিশ্চিত হয়নি। হাসপাতাল থেকে ${phone} নম্বরে যোগাযোগ করা হবে।`
-                )}
-              </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
-                <Link
-                  to="/appointments/manage"
-                  state={{ code: receipt.requestCode, phone }}
-                  className="btn btn-outline"
-                >
-                  {L('Check the status', 'অবস্থা দেখুন')}
-                </Link>
-                <Link to="/" className="btn btn-primary">
-                  {L('Return home', 'হোম পেজে ফিরুন')}
-                </Link>
-              </div>
-            </div>
+            <BookingReceipt
+              receipt={receipt}
+              doctor={doctor || { name: receipt.doctorName }}
+              phone={phone}
+            />
           )}
         </div>
       </section>

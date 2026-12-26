@@ -48,7 +48,7 @@ const HOSPITAL_NAME = { en: 'Royal Ultrasound & Hospital', bn: 'রয়্য�
 const PAGE_TITLES = [
   ['/doctors', 'Find a Doctor', 'ডাক্তার খুঁজুন'],
   ['/services', 'Care & Services', 'সেবা ও চিকিৎসা'],
-  ['/appointments/manage', 'Your Appointment', 'আপনার অ্যাপয়েন্টমেন্ট'],
+  ['/appointments/manage', 'Track Appointment', 'অ্যাপয়েন্টমেন্ট ট্র্যাক করুন'],
   ['/appointments', 'Book an Appointment', 'অ্যাপয়েন্টমেন্ট নিন'],
   ['/patient-guide', 'Patient Guide', 'রোগীর নির্দেশিকা'],
   ['/about', 'About Us', 'আমাদের সম্পর্কে'],

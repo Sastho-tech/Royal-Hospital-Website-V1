@@ -70,7 +70,7 @@ export default function PatientGuidePage() {
                 <span className="btn-arrow" aria-hidden="true">↗</span>
               </Link>
               <Link to="/appointments/manage" className="btn btn-outline">
-                <span>{L('View Appointment History', 'অ্যাপয়েন্টমেন্টের হিস্টোরি দেখুন')}</span>
+                <span>{L('Track Appointment', 'অ্যাপয়েন্টমেন্ট ট্র্যাক করুন')}</span>
                 <span className="btn-arrow" aria-hidden="true">↗</span>
               </Link>
             </div>

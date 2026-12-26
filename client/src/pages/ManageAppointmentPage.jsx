@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { RequestTracker } from '../components/BookingConfirm.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { sasthoApi, sasthoEnabled } from '../sasthoApi.js';
 import { hospitalToday } from '../utils/hospitalDate.js';
-import { localizeAppointmentStatus } from '../utils/i18n.js';
+import { localizeAppointmentStatus, localizeSpecialtyName } from '../utils/i18n.js';
 import {
   describeSasthoError,
-  describeSasthoStatus,
-  formatDhakaTime,
-  formatHospitalDate,
+  findWebsiteDoctor,
   normalizePhone,
 } from '../utils/sastho.js';
 
@@ -20,6 +19,7 @@ export default function ManageAppointmentPage() {
   const [reference, setReference] = useState(searchParams.get('ref') || location.state?.code || '');
   const [phone, setPhone] = useState(location.state?.phone || '');
   const [sasthoRequest, setSasthoRequest] = useState(null);
+  const [doctor, setDoctor] = useState(null);
   const [appointment, setAppointment] = useState(null);
   const [newDate, setNewDate] = useState('');
   const [newTime, setNewTime] = useState('Morning');
@@ -45,7 +45,17 @@ export default function ManageAppointmentPage() {
       }
       try {
         const code = refId.trim().toUpperCase();
-        setSasthoRequest(await sasthoApi.getStatus(code, mobile));
+        const [request, { doctors }] = await Promise.all([
+          sasthoApi.getStatus(code, mobile),
+          api.getDoctors().catch(() => ({ doctors: [] })),
+        ]);
+        const known = findWebsiteDoctor(doctors, { name: request.doctorName });
+        setDoctor({
+          name: (lang === 'bn' && known?.nameBn?.trim()) || known?.name || request.doctorName,
+          detail: known && ((lang === 'bn' && known.specialtyBn?.trim()) || localizeSpecialtyName(known.specialty, lang)),
+          portrait: known?.portrait,
+        });
+        setSasthoRequest(request);
         api.recordSasthoRequest({ code, phone: mobile });
       } catch (err) {
         setError(describeSasthoError(err, L));
@@ -104,10 +114,12 @@ export default function ManageAppointmentPage() {
       <div className="container" style={{ maxWidth: 820, display: 'flex', flexDirection: 'column', gap: 28 }}>
         <div>
           <p className="eyebrow" style={{ marginBottom: 12 }}>
-            {L('View Appointment History', 'অ্যাপয়েন্টমেন্টের হিস্টোরি দেখুন')}
+            {L('Track Appointment', 'অ্যাপয়েন্টমেন্ট ট্র্যাক করুন')}
           </p>
           <h1 style={{ margin: '0 0 12px', fontSize: 44, lineHeight: 1.15 }}>
-            {L('Review, change, or cancel a request.', 'অ্যাপয়েন্টমেন্ট দেখুন, পরিবর্তন বা বাতিল করুন।')}
+            {sasthoEnabled
+              ? L('Track your appointment', 'আপনার অ্যাপয়েন্টমেন্টের অবস্থা')
+              : L('Review, change, or cancel a request.', 'অ্যাপয়েন্টমেন্ট দেখুন, পরিবর্তন বা বাতিল করুন।')}
           </h1>
           <p style={{ margin: 0, fontSize: 16, color: 'var(--slate-muted)' }}>
             {sasthoEnabled
@@ -169,40 +181,7 @@ export default function ManageAppointmentPage() {
           </div>
         )}
 
-        {sasthoRequest && (
-          <div className="card" style={{ padding: 26, gap: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-              <div>
-                <p className="eyebrow">
-                  {L('Request code', 'রিকোয়েস্ট কোড')} · {sasthoRequest.requestCode}
-                </p>
-                <h2 style={{ margin: '6px 0 0', fontSize: 26 }}>{sasthoRequest.doctorName}</h2>
-              </div>
-              <span className="chip active" style={{ height: 'fit-content' }}>
-                {describeSasthoStatus(sasthoRequest.status, L)}
-              </span>
-            </div>
-            <div className="notice-box">
-              <div>
-                <strong>{L('Date & time:', 'তারিখ ও সময়:')}</strong> {formatHospitalDate(sasthoRequest.appointmentDate, lang)}
-                {sasthoRequest.timeOf ? ` · ${formatDhakaTime(sasthoRequest.timeOf, lang)}` : ''}
-              </div>
-              {sasthoRequest.serialNo && (
-                <div>
-                  <strong>{L('Serial number:', 'সিরিয়াল নম্বর:')}</strong> {sasthoRequest.serialNo}
-                </div>
-              )}
-              {sasthoRequest.statusReason && (
-                <div>
-                  <strong>{L('Reason:', 'কারণ:')}</strong> {sasthoRequest.statusReason}
-                </div>
-              )}
-            </div>
-            <p style={{ margin: 0, color: 'var(--slate-muted)' }}>
-              {L('To change or cancel it, call +880 1780-800071.', 'পরিবর্তন বা বাতিল করতে +880 1780-800071 নম্বরে কল করুন।')}
-            </p>
-          </div>
-        )}
+        {sasthoRequest && <RequestTracker request={sasthoRequest} doctor={doctor} />}
 
         {appointment && (
           <div className="card" style={{ padding: 26, gap: 16 }}>

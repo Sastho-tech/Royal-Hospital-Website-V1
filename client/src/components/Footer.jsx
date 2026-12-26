@@ -55,7 +55,7 @@ export default function Footer() {
           <div className="footer-col">
             <h4>{L('Your visit', 'রোগী সেবা ও অ্যাপয়েন্টমেন্ট')}</h4>
             <Link to="/appointments">{L('Book an Appointment', 'অ্যাপয়েন্টমেন্ট নিন')}</Link>
-            <Link to="/appointments/manage">{L('View Appointment History', 'অ্যাপয়েন্টমেন্টের হিস্টোরি দেখুন')}</Link>
+            <Link to="/appointments/manage">{L('Track Appointment', 'অ্যাপয়েন্টমেন্ট ট্র্যাক করুন')}</Link>
             <Link to="/patient-guide">{L('Patient Guide', 'রোগীর নির্দেশিকা')}</Link>
             <Link to="/contact">{L('Contact & Visit', 'যোগাযোগ ও অবস্থান')}</Link>
             <Link to="/patient-guide#privacy">{L('Privacy & booking consent', 'গোপনীয়তা ও বুকিং নীতিমালা')}</Link>

@@ -3,7 +3,7 @@ import { useLanguage } from '../context/LanguageContext.jsx';
 import { getDoctorInitials } from '../utils/doctorSchedule.js';
 import Img from './Img.jsx';
 
-function DoctorFace({ doctor }) {
+export function DoctorFace({ doctor }) {
   return (
     <span className="booking-face" aria-hidden="true">
       {doctor.portrait ? <Img src={doctor.portrait} alt="" /> : getDoctorInitials(doctor.name)}

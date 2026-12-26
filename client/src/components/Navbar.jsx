@@ -176,7 +176,11 @@ export default function Navbar() {
               </a>
             </span>
             <span className="utility-sep" aria-hidden="true" />
-            <Link to="/contact" className="utility-link">
+            <Link to="/appointments/manage" className="utility-link utility-track">
+              {L('Track Appointment', 'অ্যাপয়েন্টমেন্ট ট্র্যাক করুন')}
+            </Link>
+            <span className="utility-sep" aria-hidden="true" />
+            <Link to="/contact" className="utility-link utility-contact">
               {L('Contact & Visit', 'যোগাযোগ ও অবস্থান')}
             </Link>
             <span className="utility-sep" aria-hidden="true" />
@@ -319,6 +323,14 @@ export default function Navbar() {
             >
               <span>{L('Book an Appointment', 'অ্যাপয়েন্টমেন্ট নিন')}</span>
               <span className="btn-arrow" aria-hidden="true">↗</span>
+            </Link>
+            <Link
+              to="/appointments/manage"
+              className="btn btn-outline"
+              style={{ width: '100%', marginTop: 10 }}
+              onClick={() => setMenuOpen(false)}
+            >
+              {L('Track Appointment', 'অ্যাপয়েন্টমেন্ট ট্র্যাক করুন')}
             </Link>
           </div>
         )}

@@ -1,10 +1,11 @@
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
 const STEPS = [
   { en: '1. Choose care', bn: '১. ডাক্তার বা ডিপার্টমেন্ট' },
   { en: '2. Patient details', bn: '২. রোগীর তথ্য' },
   { en: '3. Review request', bn: '৩. তথ্য যাচাই' },
-  { en: '4. Received', bn: '৪. নিশ্চিতকরণ' },
+  { en: '4. Received', bn: '৪. অনুরোধ গৃহীত' },
 ];
 
 /** Title and progress of the booking pages. */
@@ -31,7 +32,7 @@ export default function BookingHero({ step }) {
             <div className="eyebrow-row" style={{ marginBottom: 10 }}>
               <span className="eyebrow-rule" />
               <p className="eyebrow">
-                {L(`Appointment Request · Step ${step} of 4`, `অ্যাপয়েন্টমেন্ট নিন · ধাপ ${step} / ৪`)}
+                {L(`Appointment Request · Step ${step} of 4`, `অ্যাপয়েন্টমেন্ট নিন · ধাপ ${step.toLocaleString('bn-BD')} / ৪`)}
               </p>
             </div>
             <h1 className="page-hero-title" style={{ margin: 0 }}>
@@ -42,6 +43,14 @@ export default function BookingHero({ step }) {
             {L(
               'Choose your care and preferred date. Our coordination team will call to confirm.',
               'ডাক্তার বা ডিপার্টমেন্ট এবং পছন্দের তারিখ নির্বাচন করুন। আমাদের রিসেপশন টিম কল করে সিরিয়াল কনফার্ম করবে।'
+            )}
+            {step === 1 && (
+              <>
+                {' '}
+                <Link to="/appointments/manage" className="booking-track-link">
+                  {L('Already booked? Track it', 'আগেই বুক করেছেন? ট্র্যাক করুন')}
+                </Link>
+              </>
             )}
           </p>
         </div>

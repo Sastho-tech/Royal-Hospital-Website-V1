@@ -603,7 +603,7 @@ export default function BookAppointmentPage() {
                   to={`/appointments/manage?ref=${encodeURIComponent(receipt.reference)}`}
                   className="btn btn-outline"
                 >
-                  <span>{L('View Appointment History', 'অ্যাপয়েন্টমেন্টের হিস্টোরি দেখুন')}</span>
+                  <span>{L('Track Appointment', 'অ্যাপয়েন্টমেন্ট ট্র্যাক করুন')}</span>
                   <span>↗</span>
                 </Link>
                 <Link to="/" className="btn btn-primary">

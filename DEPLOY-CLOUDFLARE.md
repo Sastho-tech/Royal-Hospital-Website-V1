@@ -31,7 +31,7 @@ Cloudflare dashboard. It has a free allowance, but Cloudflare may ask for a paym
    npx wrangler r2 bucket create royal-hospital-uploads
    ```
 
-3. Deploy. The command prints your `https://royal-hospital.<account>.workers.dev` address:
+3. Deploy. The command prints your `https://royal-hospital-website-v1.<account>.workers.dev` address:
 
    ```bash
    npm run cf:deploy
@@ -67,10 +67,9 @@ Cloudflare dashboard. It has a free allowance, but Cloudflare may ask for a paym
 
    | Setting | Value |
    |---|---|
-   | Project name | `royal-hospital` |
-   | Build command | `npm ci && npm run build` |
+   | Project name | `royal-hospital-website-v1` (same as `name` in `wrangler.jsonc`) |
+   | Build command | `npm run build` |
    | Deploy command | `npx wrangler deploy` |
-   | Build variable | `SKIP_DEPENDENCY_INSTALL` = `1` |
 
 3. After the first deployment, add `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` as secrets in the
    Worker's settings.

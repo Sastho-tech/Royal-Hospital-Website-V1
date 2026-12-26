@@ -550,7 +550,7 @@ export default function AdminDashboardPage() {
                         <strong>{appt.reference}</strong>
                       </td>
                       <td>
-                        <div>{appt.patientName}</div>
+                        <div>{appt.patientName || '—'}</div>
                         <div className="admin-table-sub tabular-nums">{appt.patientPhone}</div>
                       </td>
                       <td>

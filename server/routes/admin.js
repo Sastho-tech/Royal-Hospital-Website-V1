@@ -11,6 +11,7 @@ import {
   verifyAdminOrigin,
 } from '../middleware/adminSecurity.js';
 import { logAdminActivity } from '../services/auditLogService.js';
+import { isSasthoRequest } from '../services/sasthoRequests.js';
 import { hasPermission } from '../utils/rbacDefinitions.js';
 import { DEFAULT_SITE_CONTENT } from '../data/siteContentSeed.js';
 import {
@@ -607,6 +608,9 @@ router.patch(
       }
 
       const current = db.appointments[idx];
+      if (isSasthoRequest(current)) {
+        return res.status(409).json({ error: 'This appointment is managed in Sastho. Please change it there.' });
+      }
       const body = req.body || {};
 
       // Enforce doctor ownership if user only has appointments.update_own

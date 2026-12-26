@@ -128,7 +128,8 @@ requests turned off, the page uses the website's own form and the admin portal.
 
 3. Start a new build. Remove the site key and build again to switch it off.
 
-Requests sent through Sastho appear in Sastho, not in the website's admin portal.
+Requests sent through Sastho are handled in Sastho. The admin portal lists and counts them too, but
+cannot change them. Their status is read again every 10 minutes, 5 requests at a time.
 
 Every 10 minutes the Worker also reads the chamber days and hours of 6 doctors from Sastho, so all
 of them are checked about every 20 minutes. The website shows these in place of the times in the

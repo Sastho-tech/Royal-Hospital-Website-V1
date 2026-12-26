@@ -7,6 +7,8 @@ import {
   registerPatientAccount,
   resolvePatientFromRequest,
 } from './patientAuth.js';
+import { normalizePhone } from '../../client/src/utils/sastho.js';
+import { isSasthoRequest, recordSasthoRequest } from '../services/sasthoRequests.js';
 import { createSlidingWindowRateLimiter, getClientIp } from '../utils/rateLimiter.js';
 import { getLeaveMessage } from '../utils/cmsLogic.js';
 import { asyncRoute, cleanText, hospitalToday, isCalendarDate } from '../utils/requestHelpers.js';
@@ -24,6 +26,12 @@ const failedLookupLimiter = createSlidingWindowRateLimiter({
 const bookingLimiter = createSlidingWindowRateLimiter({
   windowMs: 15 * 60 * 1000,
   maxRequests: 30,
+});
+
+// Each one asks Sastho, which allows this website 60 requests a minute
+const recordLimiter = createSlidingWindowRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 20,
 });
 
 function limitReferenceGuessing(req, res, next) {
@@ -141,6 +149,32 @@ router.post('/', async (req, res) => {
   }
 });
 
+/** Adds a request that the visitor sent to Sastho to the list in the admin portal. */
+router.post('/sastho', asyncRoute(async (req, res) => {
+  const code = cleanText(req.body?.code, 20).toUpperCase();
+  const phone = normalizePhone(cleanText(req.body?.phone, 40));
+  if (!/^[A-Z0-9]{4,20}$/.test(code) || !phone) {
+    return res.status(400).json({ error: 'Request code and phone number are required.' });
+  }
+  if (!recordLimiter.consume(getClientIp(req)).allowed) {
+    return res.status(429).json({ error: 'Too many requests. Please try again later.' });
+  }
+  try {
+    await recordSasthoRequest({
+      code,
+      phone,
+      name: cleanText(req.body.name, 120),
+      doctorId: cleanText(req.body.doctorId, 60),
+    });
+  } catch (err) {
+    const unknown = err.code === 'APPOINTMENT_NOT_FOUND';
+    return res.status(unknown ? 404 : 502).json({
+      error: unknown ? 'Appointment request not found.' : 'Sastho could not be asked.',
+    });
+  }
+  return res.status(204).end();
+}));
+
 /**
  * Controlled public lookup by reference number:
  * masks sensitive contact details unless caller is the authenticated patient owner.
@@ -148,7 +182,7 @@ router.post('/', async (req, res) => {
 router.get('/:reference', limitReferenceGuessing, asyncRoute(async (req, res) => {
   const db = await readDb();
   const ref = req.params.reference.trim().toUpperCase();
-  const appointment = db.appointments.find((a) => a.reference === ref);
+  const appointment = db.appointments.find((a) => a.reference === ref && !isSasthoRequest(a));
 
   if (!appointment) {
     failedLookupLimiter.consume(getClientIp(req));
@@ -179,7 +213,7 @@ router.get('/:reference', limitReferenceGuessing, asyncRoute(async (req, res) =>
 router.patch('/:reference', limitReferenceGuessing, asyncRoute(async (req, res) => {
   const db = await readDb();
   const ref = req.params.reference.trim().toUpperCase();
-  const index = db.appointments.findIndex((a) => a.reference === ref);
+  const index = db.appointments.findIndex((a) => a.reference === ref && !isSasthoRequest(a));
 
   if (index === -1) {
     failedLookupLimiter.consume(getClientIp(req));

@@ -12,7 +12,7 @@
     "not_found_handling": "none",
     "run_worker_first": ["/api/*", "/uploads/*"]
   },
-  // Reads the chamber times of some doctors from Sastho
+  // Reads the chamber times of some doctors, and the status of appointments, from Sastho
   "triggers": { "crons": ["*/10 * * * *"] },
   "durable_objects": {
     "bindings": [{ "name": "HOSPITAL", "class_name": "HospitalServer" }]

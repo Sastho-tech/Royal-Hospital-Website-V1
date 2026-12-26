@@ -10,6 +10,7 @@ import { createApp } from '../app.js';
 import { createDatabase, setDb } from '../db/database.js';
 import { bindPlatform } from '../platform/cloudflare.js';
 import { getAdminPortalAuthStatus } from '../services/adminAuthService.js';
+import { refreshSasthoRequests } from '../services/sasthoRequests.js';
 import { refreshSasthoSchedule } from '../services/sasthoSchedule.js';
 import { provisionInitialSuperAdmin } from '../scripts/provisionSuperAdmin.js';
 
@@ -53,6 +54,14 @@ export class HospitalServer extends DurableObject {
       return `Chamber times read for ${(await refreshSasthoSchedule({ apiUrl: this.env.SASTHO_API_URL })).length} doctors.`;
     } catch (err) {
       return `Chamber times not read: ${err.message}`;
+    }
+  }
+
+  async refreshRequests() {
+    try {
+      return `Status read for ${await refreshSasthoRequests({ apiUrl: this.env.SASTHO_API_URL })} appointments.`;
+    } catch (err) {
+      return `Appointment status not read: ${err.message}`;
     }
   }
 
@@ -115,6 +124,7 @@ export default {
   },
 
   async scheduled(controller, env) {
+    console.log(await hospitalServer(env).refreshRequests());
     console.log(await hospitalServer(env).refreshSchedule());
   },
 };

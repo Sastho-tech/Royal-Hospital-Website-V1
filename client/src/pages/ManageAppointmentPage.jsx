@@ -44,7 +44,9 @@ export default function ManageAppointmentPage() {
         return;
       }
       try {
-        setSasthoRequest(await sasthoApi.getStatus(refId.trim().toUpperCase(), mobile));
+        const code = refId.trim().toUpperCase();
+        setSasthoRequest(await sasthoApi.getStatus(code, mobile));
+        api.recordSasthoRequest({ code, phone: mobile });
       } catch (err) {
         setError(describeSasthoError(err, L));
       }
@@ -108,10 +110,15 @@ export default function ManageAppointmentPage() {
             {L('Review, change, or cancel a request.', 'অ্যাপয়েন্টমেন্ট দেখুন, পরিবর্তন বা বাতিল করুন।')}
           </h1>
           <p style={{ margin: 0, fontSize: 16, color: 'var(--slate-muted)' }}>
-            {L(
-              'Enter your appointment reference number (e.g. RYL-2026-K7PM-3XQD) or call +880 1780-800071.',
-              'আপনার অ্যাপয়েন্টমেন্ট রেফারেন্স নম্বর লিখুন (যেমন: RYL-2026-K7PM-3XQD) অথবা +880 1780-800071 নম্বরে কল করুন।'
-            )}
+            {sasthoEnabled
+              ? L(
+                  'Enter the request code you got after booking (e.g. 8PUEWCMK) and your mobile number, or call +880 1780-800071.',
+                  'বুকিংয়ের পর পাওয়া রিকোয়েস্ট কোড (যেমন: 8PUEWCMK) ও আপনার মোবাইল নম্বর লিখুন, অথবা +880 1780-800071 নম্বরে কল করুন।'
+                )
+              : L(
+                  'Enter your appointment reference number (e.g. RYL-2026-K7PM-3XQD) or call +880 1780-800071.',
+                  'আপনার অ্যাপয়েন্টমেন্ট রেফারেন্স নম্বর লিখুন (যেমন: RYL-2026-K7PM-3XQD) অথবা +880 1780-800071 নম্বরে কল করুন।'
+                )}
           </p>
         </div>
 
@@ -124,17 +131,19 @@ export default function ManageAppointmentPage() {
           }}
         >
           <div className="finder-field">
-            <label htmlFor="ref-input">{L('Reference number', 'রেফারেন্স নম্বর')}</label>
+            <label htmlFor="ref-input">
+              {sasthoEnabled ? L('Request code', 'রিকোয়েস্ট কোড') : L('Reference number', 'রেফারেন্স নম্বর')}
+            </label>
             <input
               id="ref-input"
               type="text"
               className="input-control"
-              placeholder="RYL-2026-XXXX-XXXX"
+              placeholder={sasthoEnabled ? '8PUEWCMK' : 'RYL-2026-XXXX-XXXX'}
               value={reference}
               onChange={(e) => setReference(e.target.value)}
             />
           </div>
-          {isSasthoCode(reference) && (
+          {sasthoEnabled && !/^RYL-/i.test(reference.trim()) && (
             <div className="finder-field">
               <label htmlFor="ref-phone">{L('Mobile number', 'মোবাইল নম্বর')}</label>
               <input

@@ -96,6 +96,13 @@ export const api = {
   getArticle: (slug) => cachedGet(`/blog/${encodeURIComponent(slug)}`),
   createAppointment: (payload) =>
     request('/appointments', { method: 'POST', body: JSON.stringify(payload) }, { credentials: true }),
+  /** For the list in the admin portal. The visitor's request itself is already in Sastho. */
+  recordSasthoRequest: (payload) => {
+    const send = () =>
+      request('/appointments/sastho', { method: 'POST', body: JSON.stringify(payload), keepalive: true });
+    const sendAgain = () => new Promise((resolve) => setTimeout(resolve, 3000)).then(send);
+    send().catch(sendAgain).catch(() => {});
+  },
   getAppointment: (reference) =>
     request(`/appointments/${encodeURIComponent(reference)}`, {}, { credentials: true }),
   updateAppointment: (reference, payload) =>

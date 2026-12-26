@@ -302,6 +302,7 @@ export default function SasthoBookingPage({ initialOptions }) {
       );
       attempt.current = null;
       setReceipt(created);
+      api.recordSasthoRequest({ code: created.requestCode, phone, name: details.name, doctorId });
       window.dispatchEvent(new CustomEvent('royal:appointment-booked'));
       finishedVisit.current = visitKey;
       setStep(4);
@@ -695,8 +696,8 @@ export default function SasthoBookingPage({ initialOptions }) {
                 </strong>
                 <span>
                   {L(
-                    'Keep this code. You need it with your phone number to check the status.',
-                    'কোডটি রেখে দিন। অবস্থা জানতে এই কোড ও মোবাইল নম্বর লাগবে।'
+                    'Keep this code. To check the status later, open “View Appointment History” at the bottom of the website and enter this code and your phone number.',
+                    'কোডটি রেখে দিন। পরে অবস্থা জানতে ওয়েবসাইটের নিচে “অ্যাপয়েন্টমেন্টের হিস্টোরি দেখুন” খুলে এই কোড ও মোবাইল নম্বর লিখুন।'
                   )}
                 </span>
               </div>

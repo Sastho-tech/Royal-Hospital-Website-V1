@@ -90,13 +90,21 @@ function createClient(base) {
 
 test('the site runs on Cloudflare Workers and keeps its data', { timeout: 110_000 }, async (t) => {
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'royal-worker-'));
+  let requestStatus = 'SUBMITTED';
   const sastho = http.createServer((req, res) => {
     const date = new URL(req.url, 'http://sastho').searchParams.get('date');
+    if (req.method === 'POST') {
+      const data = {
+        status: requestStatus, doctorName: 'Harun Ur Rashid', appointmentDate: '2099-12-31', timeOf: '2099-12-31T10:00:00.000Z',
+      };
+      res.setHeader('Content-Type', 'application/json');
+      return res.end(JSON.stringify({ success: true, data }));
+    }
     const data = date
       ? { slots: [{ startTime: `${date}T10:00:00.000Z`, endTime: `${date}T14:00:00.000Z` }] }
       : [{ doctorId: 'h', name: 'Dr. Harun Ur Rashid', chamber: {} }];
     res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ success: true, data }));
+    return res.end(JSON.stringify({ success: true, data }));
   });
   await new Promise((resolve) => sastho.listen(0, '127.0.0.1', resolve));
   const sasthoUrl = `http://127.0.0.1:${sastho.address().port}`;
@@ -137,6 +145,13 @@ test('the site runs on Cloudflare Workers and keeps its data', { timeout: 110_00
   });
 
   await t.test('reads chamber times from Sastho on a schedule', async () => {
+    const recorded = await fetch(`${worker.base}/api/appointments/sastho`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: 'SASTHO22', phone: '01700000000', name: 'Online Patient' }),
+    });
+    assert.equal(recorded.status, 204, worker.logs());
+    requestStatus = 'CONFIRMED';
     const run = await fetch(`${worker.base}/cdn-cgi/handler/scheduled`);
     assert.equal(run.status, 200, worker.logs());
     const doctor = await (await fetch(`${worker.base}/api/doctors/dr-harun-ur-rashid`)).json();
@@ -175,6 +190,9 @@ test('the site runs on Cloudflare Workers and keeps its data', { timeout: 110_00
       { 'X-Forwarded-For': '6.6.6.6' }
     );
     assert.equal(login.status, 200, JSON.stringify(login.data));
+    const { appointments } = (await admin('GET', '/api/admin/appointments')).data;
+    const online = appointments.find((item) => item.reference === 'SASTHO22');
+    assert.deepEqual([online.patientName, online.status], ['Online Patient', 'Confirmed']);
 
     const role = await admin('POST', '/api/admin/roles', {
       name: 'Front Desk Test',

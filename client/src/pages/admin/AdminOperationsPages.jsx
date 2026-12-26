@@ -3,6 +3,7 @@ import { api } from '../../api.js';
 import { useAdminAuth } from '../../context/AdminAuthContext.jsx';
 import { useLanguage } from '../../context/LanguageContext.jsx';
 import { localizeAppointmentStatus, localizeSpecialtyName } from '../../utils/i18n.js';
+import { describeSasthoStatus } from '../../utils/sastho.js';
 import AdminBlogPanel from '../../components/admin/AdminBlogPanel.jsx';
 import AdminDoctorsPanel from '../../components/admin/AdminDoctorsPanel.jsx';
 import AdminGalleryPanel from '../../components/admin/AdminGalleryPanel.jsx';
@@ -253,9 +254,10 @@ export function AdminAppointmentsRoutePage() {
                   <tr key={appt.reference}>
                     <td className="tabular-nums">
                       <strong>{appt.reference}</strong>
+                      {appt.source === 'sastho' && <div className="admin-table-sub">Sastho</div>}
                     </td>
                     <td>
-                      <div>{appt.patientName}</div>
+                      <div>{appt.patientName || '—'}</div>
                       <div className="admin-table-sub tabular-nums">{appt.patientPhone}</div>
                     </td>
                     <td>
@@ -270,41 +272,54 @@ export function AdminAppointmentsRoutePage() {
                         aria-label={`Date for ${appt.reference}`}
                         className="admin-inline-date"
                         defaultValue={appt.preferredDate}
-                        disabled={!can('appointments.update') && !can('appointments.update_own')}
+                        disabled={
+                          appt.source === 'sastho' || (!can('appointments.update') && !can('appointments.update_own'))
+                        }
                         onBlur={(e) => {
                           if (e.target.value && e.target.value !== appt.preferredDate) {
                             handleUpdate(appt.reference, { preferredDate: e.target.value });
                           }
                         }}
                       />
-                      <div className="admin-table-sub">{appt.preferredTime}</div>
+                      <div className="admin-table-sub">
+                        {appt.preferredTime}
+                        {appt.serialNo && ` · ${L('Serial', 'সিরিয়াল')} ${appt.serialNo}`}
+                      </div>
                     </td>
                     <td>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                         <span className={`admin-status-label ${getAppointmentStatusTone(appt.status)}`}>
                           {localizeAppointmentStatus(appt.status, lang)}
                         </span>
-                        <select
-                          aria-label={`Status for ${appt.reference}`}
-                          className="select-control admin-status-select"
-                          value={appt.status}
-                          disabled={
-                            !can('appointments.update') &&
-                            !can('appointments.update_own') &&
-                            !can('appointments.cancel')
-                          }
-                          onChange={(e) => handleUpdate(appt.reference, { status: e.target.value })}
-                        >
-                          {APPOINTMENT_STATUSES.map((st) => (
-                            <option
-                              key={st}
-                              value={st}
-                              disabled={st === 'Cancelled' && !can('appointments.cancel')}
-                            >
-                              {localizeAppointmentStatus(st, lang)}
-                            </option>
-                          ))}
-                        </select>
+                        {appt.source === 'sastho' ? (
+                          <div className="admin-table-sub">
+                            {appt.statusReason || describeSasthoStatus(appt.sasthoStatus, L)}
+                            <br />
+                            {L('Change it in Sastho', 'পরিবর্তন করতে হবে Sastho-তে')}
+                          </div>
+                        ) : (
+                          <select
+                            aria-label={`Status for ${appt.reference}`}
+                            className="select-control admin-status-select"
+                            value={appt.status}
+                            disabled={
+                              !can('appointments.update') &&
+                              !can('appointments.update_own') &&
+                              !can('appointments.cancel')
+                            }
+                            onChange={(e) => handleUpdate(appt.reference, { status: e.target.value })}
+                          >
+                            {APPOINTMENT_STATUSES.map((st) => (
+                              <option
+                                key={st}
+                                value={st}
+                                disabled={st === 'Cancelled' && !can('appointments.cancel')}
+                              >
+                                {localizeAppointmentStatus(st, lang)}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                       </div>
                     </td>
                   </tr>

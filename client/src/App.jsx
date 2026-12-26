@@ -7,6 +7,7 @@ import PublicVisitTracker from './components/PublicVisitTracker.jsx';
 import { LanguageProvider, useLanguage } from './context/LanguageContext.jsx';
 import { SiteContentProvider } from './context/SiteContentContext.jsx';
 import HomePage from './pages/HomePage.jsx';
+import { openPage } from './utils/openPage.jsx';
 
 // Each page is a separate download. Visitors never download the admin portal.
 const loadPage = {
@@ -26,23 +27,25 @@ const loadPage = {
 function lazyWithData(load, fetchData) {
   return lazy(() => {
     fetchData().catch(() => {}); // The page itself reports a failed request
-    return load();
+    return openPage(load);
   });
 }
 
-const DoctorsPage = lazy(loadPage.doctors);
-const DoctorProfilePage = lazy(loadPage.doctorProfile);
+const lazyPage = (load) => lazy(() => openPage(load));
+
+const DoctorsPage = lazyPage(loadPage.doctors);
+const DoctorProfilePage = lazyPage(loadPage.doctorProfile);
 const ServicesPage = lazyWithData(loadPage.services, api.getServices);
-const ServiceDetailPage = lazy(loadPage.serviceDetail);
-const BookAppointmentPage = lazy(loadPage.book);
-const ManageAppointmentPage = lazy(loadPage.manage);
-const PatientGuidePage = lazy(loadPage.guide);
-const AboutPage = lazy(loadPage.about);
+const ServiceDetailPage = lazyPage(loadPage.serviceDetail);
+const BookAppointmentPage = lazyPage(loadPage.book);
+const ManageAppointmentPage = lazyPage(loadPage.manage);
+const PatientGuidePage = lazyPage(loadPage.guide);
+const AboutPage = lazyPage(loadPage.about);
 const JournalPage = lazyWithData(loadPage.journal, api.getJournal);
 const GalleryPage = lazyWithData(loadPage.gallery, api.getGallery);
-const ContactPage = lazy(loadPage.contact);
-const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
-const AdminPortalRoutes = lazy(() => import('./routes/AdminPortalRoutes.jsx'));
+const ContactPage = lazyPage(loadPage.contact);
+const NotFoundPage = lazyPage(() => import('./pages/NotFoundPage.jsx'));
+const AdminPortalRoutes = lazyPage(() => import('./routes/AdminPortalRoutes.jsx'));
 
 const HOSPITAL_NAME = { en: 'Royal Ultrasound & Hospital', bn: 'রয়্যাল আল্ট্রাসাউন্ড এন্ড হসপিটাল' };
 const PAGE_TITLES = [

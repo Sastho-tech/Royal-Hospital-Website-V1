@@ -6584,6 +6584,23 @@ html[lang='bn'] .booking-track .is-closed::before {
   color: #ffffff;
 }
 
+.booking-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--slate-muted);
+}
+
+.booking-live::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #16a34a;
+  animation: booking-wait 1.2s ease-in-out infinite alternate;
+}
+
 .booking-waiting.is-confirmed {
   background: #e3f5ea;
   color: #126430;

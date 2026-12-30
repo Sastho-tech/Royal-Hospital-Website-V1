@@ -55,7 +55,7 @@ export default function ManageAppointmentPage() {
           detail: known && ((lang === 'bn' && known.specialtyBn?.trim()) || localizeSpecialtyName(known.specialty, lang)),
           portrait: known?.portrait,
         });
-        setSasthoRequest(request);
+        setSasthoRequest({ ...request, phone: mobile });
         api.recordSasthoRequest({ code, phone: mobile });
       } catch (err) {
         setError(describeSasthoError(err, L));
@@ -181,7 +181,14 @@ export default function ManageAppointmentPage() {
           </div>
         )}
 
-        {sasthoRequest && <RequestTracker request={sasthoRequest} doctor={doctor} />}
+        {sasthoRequest && (
+          <RequestTracker
+            key={sasthoRequest.requestCode}
+            request={sasthoRequest}
+            doctor={doctor}
+            phone={sasthoRequest.phone}
+          />
+        )}
 
         {appointment && (
           <div className="card" style={{ padding: 26, gap: 16 }}>

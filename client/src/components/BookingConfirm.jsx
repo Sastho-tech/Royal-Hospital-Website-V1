@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { describeSasthoStatus, formatDhakaTime, formatHospitalDate } from '../utils/sastho.js';
+import { isOpenRequest, useLiveRequest } from '../utils/useLiveRequest.js';
 import { DoctorFace } from './DoctorPicker.jsx';
 
 const CODE_LENGTH = 6;
 const RESEND_AFTER_MS = 60_000;
 
 /** Doctor, day and time of a visit at a glance. */
-export function VisitSummary({ doctor, date, time, onChange }) {
+export function VisitSummary({ doctor, date, time, serialNo, onChange }) {
   const { lang, L } = useLanguage();
   return (
     <div className="booking-visit-card">
@@ -33,6 +34,12 @@ export function VisitSummary({ doctor, date, time, onChange }) {
           <div>
             <dt>{L('Time', 'সময়')}</dt>
             <dd>{formatDhakaTime(time, lang)}</dd>
+          </div>
+        )}
+        {serialNo && (
+          <div>
+            <dt>{L('Serial', 'সিরিয়াল')}</dt>
+            <dd>{serialNo.toUpperCase()}</dd>
           </div>
         )}
       </dl>
@@ -115,9 +122,34 @@ export function CodeStep({ phone, sentAt, value, onChange, canResend, onResend, 
 
 const CLOSED = ['REJECTED', 'EXPIRED', 'FAILED', 'CANCELLED'];
 
-/** How far a request has come, for the tracking page. */
-export function RequestTracker({ request, doctor }) {
+/** Says that nobody has to reload the page. */
+function LiveNote({ request }) {
   const { L } = useLanguage();
+  if (!isOpenRequest(request)) return null;
+  return (
+    <span className="booking-live">
+      {L('This page updates by itself.', 'এই পেজ নিজে থেকেই আপডেট হবে।')}
+    </span>
+  );
+}
+
+function SmsNote({ request, phone }) {
+  const { L } = useLanguage();
+  if (request.status !== 'CONFIRMED' || !request.phoneVerified) return null;
+  return (
+    <p className="booking-hint">
+      {L(
+        `The hospital also sends an SMS with a link to your appointment to ${phone}.`,
+        `আপনার অ্যাপয়েন্টমেন্টের লিংকসহ একটি SMS-ও ${phone} নম্বরে পাঠানো হয়।`
+      )}
+    </p>
+  );
+}
+
+/** How far a request has come, for the tracking page. */
+export function RequestTracker({ request: found, doctor, phone }) {
+  const { L } = useLanguage();
+  const request = useLiveRequest(found, phone);
   const confirmed = request.status === 'CONFIRMED';
   const closed = CLOSED.includes(request.status);
   const steps = [
@@ -132,7 +164,7 @@ export function RequestTracker({ request, doctor }) {
     !closed && {
       state: confirmed ? 'is-now' : '',
       title: L('Visit to the hospital', 'হাসপাতালে আসা'),
-      text: request.serialNo ? `${L('Serial number:', 'সিরিয়াল নম্বর:')} ${request.serialNo}` : '',
+      text: request.serialNo ? `${L('Serial number:', 'সিরিয়াল নম্বর:')} ${request.serialNo.toUpperCase()}` : '',
     },
   ].filter(Boolean);
   return (
@@ -141,7 +173,7 @@ export function RequestTracker({ request, doctor }) {
         <h2 className="booking-title">
           {L('Request', 'রিকোয়েস্ট')} <span className="tabular-nums">{request.requestCode}</span>
         </h2>
-        <span className={`booking-waiting ${confirmed ? 'is-confirmed' : closed ? 'is-closed' : ''}`}>
+        <span role="status" className={`booking-waiting ${confirmed ? 'is-confirmed' : closed ? 'is-closed' : ''}`}>
           {confirmed
             ? L('Confirmed', 'নিশ্চিত হয়েছে')
             : closed
@@ -158,6 +190,8 @@ export function RequestTracker({ request, doctor }) {
           </li>
         ))}
       </ol>
+      <LiveNote request={request} />
+      <SmsNote request={request} phone={phone} />
       <p className="booking-hint">
         {L('To change or cancel it, call ', 'পরিবর্তন বা বাতিল করতে কল করুন: ')}
         <a href="tel:+8801780800071">+880 1780-800071</a>
@@ -187,9 +221,11 @@ function CopyButton({ text }) {
   );
 }
 
-/** Shown after a request was sent. It is not confirmed yet, and says so first. */
-export function BookingReceipt({ receipt, doctor, phone }) {
+/** Shown after a request was sent. It first waits for the hospital, then shows the answer. */
+export function BookingReceipt({ receipt: sent, doctor, phone }) {
   const { L } = useLanguage();
+  const receipt = useLiveRequest(sent, phone);
+  const confirmed = receipt.status === 'CONFIRMED';
   const next = [
     [
       L('The hospital calls you', 'হাসপাতাল আপনাকে কল করবে'),
@@ -204,16 +240,24 @@ export function BookingReceipt({ receipt, doctor, phone }) {
       L('Bring your earlier prescriptions and reports.', 'আগের প্রেসক্রিপশন ও রিপোর্ট সঙ্গে আনুন।'),
     ],
   ];
+  // Not accepted, expired or cancelled
+  if (!confirmed && !isOpenRequest(receipt)) return <RequestTracker request={receipt} doctor={doctor} phone={phone} />;
   return (
     <div className="card booking-card">
       <div className="booking-done">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m6.5 12.5 3.6 3.6 7.4-8" />
         </svg>
-        <h2>{L('We’ve received your request', 'আপনার অনুরোধটি পেয়েছি')}</h2>
-        <p>
+        <h2 role="status">
+          {confirmed
+            ? L('Your appointment is confirmed', 'আপনার অ্যাপয়েন্টমেন্ট নিশ্চিত হয়েছে')
+            : L('We’ve received your request', 'আপনার অনুরোধটি পেয়েছি')}
+        </h2>
+        {!confirmed && (
           <span className="booking-waiting">{L('Waiting for confirmation', 'নিশ্চিতকরণের অপেক্ষায়')}</span>
-        </p>
+        )}
+        <LiveNote request={receipt} />
+        <SmsNote request={receipt} phone={phone} />
       </div>
 
       <div className="booking-ticket">
@@ -230,14 +274,19 @@ export function BookingReceipt({ receipt, doctor, phone }) {
         </p>
       </div>
 
-      <VisitSummary doctor={doctor} date={receipt.appointmentDate} time={receipt.timeOf} />
+      <VisitSummary
+        doctor={doctor}
+        date={receipt.appointmentDate}
+        time={receipt.timeOf}
+        serialNo={confirmed ? receipt.serialNo : ''}
+      />
 
       <section className="booking-block" aria-labelledby="booking-next-title">
         <h3 id="booking-next-title" className="booking-title">
           {L('What happens next', 'এরপর কী হবে')}
         </h3>
         <ol className="booking-next">
-          {next.map(([title, text]) => (
+          {(confirmed ? next.slice(-1) : next).map(([title, text]) => (
             <li key={title}>
               <strong>{title}</strong>
               <span>{text}</span>

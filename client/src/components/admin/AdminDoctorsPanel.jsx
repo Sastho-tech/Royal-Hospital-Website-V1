@@ -28,10 +28,16 @@ function hydrateDoctorForm(doc) {
   };
 }
 
+function describeTimes(times) {
+  if (!times) return '';
+  if (times.length === 0) return 'No chamber in the next 7 days';
+  return times.map(({ days, hours }) => `${days.join(', ')} · ${hours || 'time not clear in Sastho'}`).join(' | ');
+}
+
 const sasthoLabel = (doctor) => [doctor.name.trim(), doctor.designation].filter(Boolean).join(' · ');
 
 /** Chooses which doctor in Sastho this profile belongs to. */
-function SasthoLinkField({ doctor, onChange }) {
+function SasthoLinkField({ doctor, times, onChange, onUpdate, updating }) {
   const [list, setList] = useState(null);
   const [failed, setFailed] = useState(false);
 
@@ -56,13 +62,14 @@ function SasthoLinkField({ doctor, onChange }) {
   } else if (linked && !linked.chamber) {
     note = `Linked to ${linked.name.trim()}, but this doctor has no chamber in Sastho. Online booking starts when a chamber is added there.`;
   } else if (linked) {
-    note = `Linked to ${linked.name.trim()}. Chamber times and online booking come from Sastho, up to 20 minutes after a change.`;
+    note = `Linked to ${linked.name.trim()}. Online booking always follows Sastho at once. The times on the doctor card follow within a few minutes, or right away with Save or the button below.`;
   }
 
   return (
-    <label className="admin-field">
-      <span>Doctor in Sastho</span>
+    <div className="admin-field">
+      <label htmlFor="sastho-link">Doctor in Sastho</label>
       <select
+        id="sastho-link"
         className="input"
         value={doctor.sasthoDoctorId || ''}
         disabled={!list}
@@ -90,7 +97,19 @@ function SasthoLinkField({ doctor, onChange }) {
         </optgroup>
       </select>
       <small role="status">{note}</small>
-    </label>
+      {times && <small>On the website now: {describeTimes(times)}</small>}
+      {onUpdate && linked?.chamber && (
+        <button
+          type="button"
+          className="btn btn-outline admin-btn-sm"
+          style={{ alignSelf: 'flex-start' }}
+          disabled={updating}
+          onClick={onUpdate}
+        >
+          {updating ? 'Reading from Sastho...' : 'Update times from Sastho now'}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -98,6 +117,7 @@ export default function AdminDoctorsPanel({ doctors = [], onRefresh, onNotify })
   const [selectedId, setSelectedId] = useState(doctors[0]?.id || '');
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
+  const [updatingTimes, setUpdatingTimes] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [creatingNew, setCreatingNew] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -214,6 +234,29 @@ export default function AdminDoctorsPanel({ doctors = [], onRefresh, onNotify })
     }
   };
 
+  /** Returns what to tell the user after the profile itself was saved. */
+  const readSasthoTimes = async (id) => {
+    try {
+      const { linked } = await api.readAdminDoctorSasthoTimes(id);
+      return linked ? ' Chamber times were read from Sastho.' : '';
+    } catch {
+      return ' Sastho did not answer, so the chamber times follow at the next check.';
+    }
+  };
+
+  const updateTimes = async () => {
+    setUpdatingTimes(true);
+    try {
+      await api.readAdminDoctorSasthoTimes(currentForm.id);
+      await onRefresh();
+      onNotify(`Chamber times of ${currentForm.name} are up to date with Sastho.`);
+    } catch (err) {
+      onNotify(err.message || 'Sastho did not answer.', 'error');
+    } finally {
+      setUpdatingTimes(false);
+    }
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     if (!currentForm) return;
@@ -229,19 +272,22 @@ export default function AdminDoctorsPanel({ doctors = [], onRefresh, onNotify })
         filterTags,
       };
       delete payload.filterTagsText;
+      delete payload.sasthoTimes;
 
       if (creatingNew) {
         const created = await api.createAdminDoctor(payload);
+        const times = await readSasthoTimes(created.id);
         await onRefresh();
         setCreatingNew(false);
         setSelectedId(created.id);
         setForm(hydrateDoctorForm(created));
-        onNotify(`Added ${created.name} to the specialist directory.`);
+        onNotify(`Added ${created.name} to the specialist directory.${times}`);
       } else {
         const updated = await api.updateAdminDoctor(currentForm.id, payload);
+        const times = await readSasthoTimes(updated.id);
         await onRefresh();
         setForm(hydrateDoctorForm(updated));
-        onNotify(`Updated profile & chamber schedule for ${updated.name}.`);
+        onNotify(`Updated profile & chamber schedule for ${updated.name}.${times}`);
       }
     } catch (err) {
       onNotify(err.message || 'Failed to save doctor settings.', 'error');
@@ -329,7 +375,8 @@ export default function AdminDoctorsPanel({ doctors = [], onRefresh, onNotify })
                     <strong>{doc.name}</strong>
                     <span>{doc.specialty}</span>
                     <span className="admin-list-item-sub tabular-nums">
-                      {(doc.chamberDays || []).join(', ') || 'By appointment'} · {doc.chamberHours}
+                      {describeTimes(doc.sasthoTimes) ||
+                        `${(doc.chamberDays || []).join(', ') || 'By appointment'} · ${doc.chamberHours}`}
                     </span>
                   </div>
                 </button>
@@ -419,6 +466,13 @@ export default function AdminDoctorsPanel({ doctors = [], onRefresh, onNotify })
 
           <SasthoLinkField
             doctor={currentForm}
+            times={creatingNew ? null : activeDoc?.sasthoTimes}
+            updating={updatingTimes || saving}
+            onUpdate={
+              !creatingNew && (activeDoc?.sasthoDoctorId || '') === (currentForm.sasthoDoctorId || '')
+                ? updateTimes
+                : undefined
+            }
             onChange={(sasthoDoctorId) => setForm({ ...currentForm, sasthoDoctorId })}
           />
 

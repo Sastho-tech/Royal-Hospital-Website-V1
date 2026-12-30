@@ -129,9 +129,9 @@ requests turned off, the page uses the website's own form and the admin portal.
 3. Start a new build. Remove the site key and build again to switch it off.
 
 Requests sent through Sastho are handled in Sastho. The admin portal lists and counts them too, but
-cannot change them. Their status is read again every 10 minutes, 5 requests at a time.
+cannot change them. Their status is read again every minute, 5 requests at a time.
 
-Every 10 minutes the Worker also reads the chamber days and hours of 6 doctors from Sastho, so all
-of them are checked about every 20 minutes. The website shows these in place of the times in the
+Every minute the Worker also reads the chamber days and hours of 4 doctors from Sastho, so 16
+doctors take about 4 minutes. Saving a doctor in the admin portal reads that doctor's times at once. The website shows these in place of the times in the
 admin portal. This part needs no site key. For another host, set the runtime variable
 `SASTHO_API_URL`.

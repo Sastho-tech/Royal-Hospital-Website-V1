@@ -12,6 +12,7 @@ import {
 } from '../middleware/adminSecurity.js';
 import { logAdminActivity } from '../services/auditLogService.js';
 import { isSasthoRequest } from '../services/sasthoRequests.js';
+import { applySasthoSchedule, refreshSasthoSchedule } from '../services/sasthoSchedule.js';
 import { hasPermission } from '../utils/rbacDefinitions.js';
 import { DEFAULT_SITE_CONTENT } from '../data/siteContentSeed.js';
 import {
@@ -267,6 +268,10 @@ router.get(
         doctors = doctors.filter((d) => doctorBelongsToDepartment(d, req.adminUser.departmentId));
       }
 
+      // What the website shows. The form keeps editing the website's own times.
+      const shown = applySasthoSchedule(doctors, db.sasthoSchedule || {});
+      doctors = doctors.map((doctor, i) => ({ ...doctor, sasthoTimes: shown[i].chamberTimes || null }));
+
       res.json({ doctors, allDoctorsCount: db.doctors.length });
     } catch {
       res.status(500).json({ error: 'Failed to fetch doctors.' });
@@ -489,6 +494,33 @@ router.put(
       return res.status(400).json({ error: err.message || 'Failed to update doctor.' });
     }
   }
+);
+
+/** Reads the chamber times of one doctor from Sastho now, instead of at the next scheduled check. */
+router.post(
+  '/doctors/:id/sastho-times',
+  requireAnyPermission([
+    'doctors.create',
+    'doctors.update',
+    'doctors.update_own',
+    'doctors.update_department',
+    'schedules.manage',
+    'schedules.manage_own',
+    'schedules.manage_department',
+  ]),
+  asyncRoute(async (req, res) => {
+    const doctor = (await readDb()).doctors.find((d) => d.id === req.params.id);
+    if (!doctor) return res.status(404).json({ error: 'Doctor not found.' });
+    if (!canUserEditDoctor(req.adminUser, doctor) && !hasPermission(req.adminUser.permissions, 'doctors.create')) {
+      return res.status(403).json({ error: 'Access denied for this doctor.', code: 'SCOPE_FORBIDDEN' });
+    }
+    try {
+      const checked = await refreshSasthoSchedule({ slug: doctor.slug });
+      return res.json({ linked: checked.length > 0 });
+    } catch {
+      return res.status(502).json({ error: 'Sastho did not answer. Please try again in a minute.' });
+    }
+  })
 );
 
 router.delete('/doctors/:id', requirePermission('doctors.delete'), async (req, res) => {

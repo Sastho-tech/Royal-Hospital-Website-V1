@@ -103,6 +103,7 @@ export async function readSasthoSchedule() {
   return partial?.sasthoSchedule || {};
 }
 
+/** Also takes only the changed collections. Cloudflare limits how much is written per day. */
 export async function writeDb(data) {
   await writeStoredData(data);
 }

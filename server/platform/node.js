@@ -43,7 +43,9 @@ export async function readStoredData(only) {
   }
 }
 
-export async function writeStoredData(data) {
+/** Collections that are not given stay as they are, as on Cloudflare. */
+export async function writeStoredData(changes) {
+  const data = { ...(await readStoredData()), ...changes };
   await fs.promises.mkdir(path.dirname(storePath()), { recursive: true });
   await fs.promises.writeFile(storePath(), JSON.stringify(data, null, 2), 'utf8');
 }

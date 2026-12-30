@@ -79,7 +79,7 @@ export async function recordSasthoRequest({
       updatedAt: time,
     });
   }
-  await writeDb(db);
+  await writeDb({ appointments: db.appointments });
 }
 
 /** Follows the status of coming appointments, the ones checked longest ago first. */
@@ -112,6 +112,6 @@ export async function refreshSasthoRequests({ apiUrl = DEFAULT_API_URL, now = Da
     Object.assign(item, answer, { checkedAt: now });
     if (changed) item.updatedAt = new Date(now).toISOString();
   }
-  await writeDb(db);
+  await writeDb({ appointments: db.appointments });
   return answers.size;
 }

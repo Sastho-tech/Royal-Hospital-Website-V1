@@ -211,6 +211,8 @@ export const api = {
       { method: 'PUT', body: JSON.stringify(payload) },
       { admin: true }
     ),
+  readAdminDoctorSasthoTimes: (id) =>
+    request(`/admin/doctors/${encodeURIComponent(id)}/sastho-times`, { method: 'POST' }, { admin: true }),
   deleteAdminDoctor: (id) =>
     request(`/admin/doctors/${encodeURIComponent(id)}`, { method: 'DELETE' }, { admin: true }),
   reorderAdminDoctors: (orderedIds) =>
